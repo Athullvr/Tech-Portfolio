@@ -1,0 +1,84 @@
+---
+/**
+ * Dithered cursor trail. Where the pointer has been, small Bayer-dithered cells
+ * appear and dissolve over about a second. Decorative: pointer-events none,
+ * behind content, theme-aware (ink = text colour). Only on fine pointers (mouse),
+ * paused when the tab is hidden, and off under prefers-reduced-motion.
+ */
+---
+
+<canvas class="trail" aria-hidden="true" data-trail></canvas>
+
+<style>
+  .trail {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: -1;
+    pointer-events: none;
+  }
+</style>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-trail]');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const fine = window.matchMedia('(pointer: fine)');
+  if (canvas && fine.matches && !reduce.matches) {
+    const PX = 3;        // dither cell, CSS px
+    const R = 4;         // stamp radius in cells
+    const LIFE = 1100;   // ms a stamp lives
+    const B = [[0,32,8,40,2,34,10,42],[48,16,56,24,50,18,58,26],[12,44,4,36,14,46,6,38],[60,28,52,20,62,30,54,22],[3,35,11,43,1,33,9,41],[51,19,59,27,49,17,57,25],[15,47,7,39,13,45,5,37],[63,31,55,23,61,29,53,21]];
+    const bayer = (x: number, y: number) => (B[((y % 8) + 8) % 8][((x % 8) + 8) % 8] + 0.5) / 64;
+    const ctx = canvas.getContext('2d')!;
+    const stamps: { x: number; y: number; t: number }[] = [];
+    let w = 0, h = 0, raf = 0, lastX = -1e9, lastY = -1e9;
+
+    const size = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const ink = () => getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#111';
+
+    const frame = (now: number) => {
+      ctx.clearRect(0, 0, w, h);
+      // Drop expired stamps.
+      for (let i = stamps.length - 1; i >= 0; i--) if (now - stamps[i].t > LIFE) stamps.splice(i, 1);
+      if (stamps.length) {
+        ctx.fillStyle = ink();
+        for (const s of stamps) {
+          const age = (now - s.t) / LIFE;             // 0 → 1
+          const fade = (1 - age) * (1 - age);          // ease out
+          const cx = Math.floor(s.x / PX), cy = Math.floor(s.y / PX);
+          for (let dy = -R; dy <= R; dy++) {
+            for (let dx = -R; dx <= R; dx++) {
+              const d = Math.hypot(dx, dy) / R;
+              if (d > 1) continue;
+              const density = fade * (1 - d) * 0.9;
+              const gx = cx + dx, gy = cy + dy;
+              if (density > bayer(gx, gy)) ctx.fillRect(gx * PX, gy * PX, PX, PX);
+            }
+          }
+        }
+      }
+      raf = stamps.length ? requestAnimationFrame(frame) : 0;
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+
+    window.addEventListener('pointermove', (e) => {
+      // Stamp roughly every 9px of travel so the trail stays continuous, not dotted.
+      if (Math.hypot(e.clientX - lastX, e.clientY - lastY) < 9) return;
+      lastX = e.clientX; lastY = e.clientY;
+      stamps.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+      kick();
+    }, { passive: true });
+    window.addEventListener('resize', size);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { stamps.length = 0; cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, w, h); } });
+    size();
+  }
+</script>

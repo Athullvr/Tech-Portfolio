@@ -25,8 +25,10 @@
 <script>
   const canvas = document.querySelector<HTMLCanvasElement>('[data-dither]');
   if (canvas) {
-    const PX = 3; // size of one dither cell in CSS pixels
+    const PX = 3;                 // one dither cell, CSS px
+    const FRAME_MS = 140;         // ~7 fps: slow breathing, not flicker
     const ctx = canvas.getContext('2d')!;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     // 8×8 Bayer matrix, normalised to (0,1).
     const bayer = (() => {
@@ -52,6 +54,12 @@
       return t * t * (3 - 2 * t);
     };
 
+    // Cheap per-cell hash in [0,1) so each dot breathes on its own slow phase.
+    const hash = (x: number, y: number) => {
+      const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+
     const parse = (c: string): [number, number, number] => {
       const el = document.createElement('span');
       el.style.color = c;
@@ -61,36 +69,59 @@
       return [m[0], m[1], m[2]];
     };
 
-    const render = () => {
-      const w = Math.ceil(window.innerWidth / PX);
-      const h = Math.ceil(window.innerHeight / PX);
+    let w = 0, h = 0, fg: [number, number, number] = [0, 0, 0];
+    const size = () => {
+      w = Math.ceil(window.innerWidth / PX);
+      h = Math.ceil(window.innerHeight / PX);
       canvas.width = w;
       canvas.height = h;
-      const fg = getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#111';
-      const [r, g, b] = parse(fg);
+      const css = getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#111';
+      fg = parse(css);
+    };
+
+    // Draw one frame. time is in ms; each cell's threshold drifts ±0.07 on a slow sine.
+    const render = (time: number) => {
       const img = ctx.createImageData(w, h);
+      const [r, g, b] = fg;
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
-          // 0 at the centre, 1 at the edge midpoints, >1 toward the corners.
           const nx = (x / w - 0.5) * 2;
           const ny = (y / h - 0.5) * 2;
-          const d = Math.hypot(nx * 1.0, ny * 0.85);
-          const density = smooth(0.88, 1.38, d) * 0.55; // max ~50% dots at the very edge
-          if (density > bayer[y & 7][x & 7]) {
+          const d = Math.hypot(nx, ny * 0.85);
+          const density = smooth(0.88, 1.38, d) * 0.55;
+          const wobble = 0.07 * Math.sin(time * 0.00085 + hash(x, y) * Math.PI * 2);
+          const threshold = bayer[y & 7][x & 7] + wobble;
+          if (density > 0.0005 && density > threshold) {
             const i = (y * w + x) * 4;
             img.data[i] = r;
             img.data[i + 1] = g;
             img.data[i + 2] = b;
-            img.data[i + 3] = 40; // dots are faint (~18% ink)
+            img.data[i + 3] = 40;
           }
         }
       }
       ctx.putImageData(img, 0, 0);
     };
 
-    render();
-    let t = 0;
-    window.addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(render, 120); });
-    new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    let raf = 0, last = 0, t = 0;
+    const loop = (now: number) => {
+      if (now - last >= FRAME_MS) {
+        last = now;
+        t = now;
+        render(t);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    const start = () => { if (!raf && !reduce.matches) raf = requestAnimationFrame(loop); };
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+
+    size();
+    render(0);
+    start();
+    let rz = 0;
+    window.addEventListener('resize', () => { clearTimeout(rz); rz = window.setTimeout(() => { size(); render(t); }, 120); });
+    new MutationObserver(() => { size(); render(t); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+    reduce.addEventListener('change', () => (reduce.matches ? (stop(), render(0)) : start()));
   }
 </script>

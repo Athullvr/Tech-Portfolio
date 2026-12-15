@@ -1,0 +1,95 @@
+---
+/**
+ * Flowing contour lines: faint hairlines traced through a slowly moving angle field,
+ * like wind over grass. Non-interactive, behind content, theme-aware (ink = text colour).
+ * Pauses when the tab is hidden; under prefers-reduced-motion it draws one still frame.
+ */
+---
+
+<canvas class="flow" aria-hidden="true" data-flow></canvas>
+
+<style>
+  .flow {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: -1;
+    pointer-events: none;
+  }
+</style>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-flow]');
+  if (canvas) {
+    const ctx = canvas.getContext('2d')!;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const STEPS = 70;      // segments per line
+    const STEP = 3;        // px per segment
+    const LINES = 56;      // number of lines
+    let w = 0, h = 0, seeds: [number, number][] = [];
+    let raf = 0, last = 0, t = 0;
+
+    // Smooth, slowly moving angle field (no per-pixel noise texture needed).
+    const angle = (x: number, y: number, time: number) =>
+      Math.sin(x * 0.0024 + time * 0.00011) * Math.cos(y * 0.0029 - time * 0.00009) * Math.PI * 2 +
+      Math.sin((x + y) * 0.0016 - time * 0.00007) * Math.PI;
+
+    const seed = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      seeds = Array.from({ length: LINES }, () => [Math.random() * w, Math.random() * h]);
+    };
+
+    const ink = () => getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#111';
+
+    const draw = (time: number) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = ink();
+      ctx.lineWidth = 0.7;
+      ctx.globalAlpha = 0.11;
+      ctx.beginPath();
+      for (const [sx, sy] of seeds) {
+        let x = sx, y = sy;
+        ctx.moveTo(x, y);
+        for (let i = 0; i < STEPS; i++) {
+          const a = angle(x, y, time);
+          x += Math.cos(a) * STEP;
+          y += Math.sin(a) * STEP;
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+
+    const loop = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      t += dt;
+      draw(t);
+      raf = requestAnimationFrame(loop);
+    };
+    const start = () => {
+      if (!raf && !reduce.matches) {
+        last = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
+    };
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+
+    seed();
+    draw(t);
+    start();
+    window.addEventListener('resize', () => { seed(); draw(t); });
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+    reduce.addEventListener('change', () => (reduce.matches ? (stop(), draw(t)) : start()));
+  }
+</script>
