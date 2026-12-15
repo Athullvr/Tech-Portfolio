@@ -1,0 +1,182 @@
+---
+import type { Project } from '../data/projects';
+import { statusLabel } from '../data/projects';
+import Glyph from './Glyph.astro';
+import Metrics from './Metrics.astro';
+
+interface Props {
+  project: Project;
+  index: number;
+  flip?: boolean;
+}
+const { project: p, index, flip = false } = Astro.props;
+const kicker = p.featured === 'research' ? 'Machine learning research' : 'Software engineering';
+---
+
+<article class:list={['project', 'feature', { flip }]} data-reveal>
+  <a class="visual" href={p.caseStudy} tabindex="-1" aria-hidden="true">
+    <div class="plate">
+      <Glyph kind={p.glyph} size="lg" />
+      <span class="plate-kicker mono">{kicker}</span>
+    </div>
+  </a>
+  <div class="body">
+    <p class="meta mono">
+      <span>{p.category}</span>
+      <span class="dot" aria-hidden="true">·</span>
+      <span class="status" data-status={p.status}>{statusLabel[p.status]}</span>
+    </p>
+    <h3 class="name" style={`view-transition-name: vt-${p.slug}`}>
+      <a href={p.caseStudy}>{p.name}</a>
+    </h3>
+    <p class="question">{p.question}</p>
+    <p class="summary">{p.summary}</p>
+    {p.metrics && <Metrics items={p.metrics} />}
+    {p.caveat && <p class="caveat">{p.caveat}</p>}
+    <p class="actions">
+      {
+        p.caseStudy && (
+          <a class="primary" href={p.caseStudy}>
+            Read the case study <span class="arrow arrow--e">→</span>
+          </a>
+        )
+      }
+      {
+        p.links.map((l) => (
+          <a class="link" href={l.href} target="_blank" rel="noopener">
+            {l.label} <span class="arrow arrow--ne">↗</span>
+          </a>
+        ))
+      }
+    </p>
+  </div>
+</article>
+
+<style>
+  .feature {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(1.5rem, 5vw, 4.5rem);
+    align-items: start;
+    padding-block: var(--s7);
+  }
+  .feature + :global(.feature) {
+    border-top: 1px solid var(--rule);
+  }
+  .flip {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+  .flip .visual {
+    order: 2;
+  }
+  .visual {
+    display: block;
+    position: sticky;
+    top: 6rem;
+  }
+  .plate {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    display: grid;
+    place-items: center;
+    padding: 14% 12%;
+    background: var(--bg-raised);
+    border: 1px solid var(--rule);
+    transition:
+      border-color 0.4s,
+      transform 0.8s var(--ease-out);
+  }
+  .project:hover .plate {
+    border-color: var(--rule-strong);
+  }
+  .plate-label,
+  .plate-kicker {
+    position: absolute;
+    font-size: 0.76rem;
+    color: var(--faint);
+  }
+  .plate-label {
+    top: 0.75rem;
+    left: 0.9rem;
+  }
+  .plate-kicker {
+    bottom: 0.75rem;
+    right: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    color: var(--muted);
+    margin-bottom: var(--s4);
+  }
+  .dot {
+    color: var(--faint);
+  }
+  .name {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 4vw, 2.85rem);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    width: fit-content;
+  }
+  .question {
+    margin-top: var(--s3);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(1.15rem, 1.8vw, 1.3rem);
+    line-height: 1.4;
+    color: var(--fg-2);
+    max-width: 34rem;
+  }
+  .summary {
+    margin-top: var(--s5);
+    color: var(--fg-2);
+    max-width: 38rem;
+  }
+  .caveat {
+    margin-top: var(--s4);
+    padding-left: var(--s4);
+    border-left: 1px solid var(--rule-strong);
+    font-size: 0.86rem;
+    color: var(--muted);
+    max-width: 36rem;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3) var(--s5);
+    margin-top: var(--s6);
+    font-size: 0.92rem;
+  }
+  .primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+    background: var(--fg);
+    color: var(--bg);
+    transition: background 0.25s;
+  }
+  .primary:hover {
+    background: var(--accent);
+    color: #fff;
+  }
+  @media (max-width: 52rem) {
+    .feature,
+    .flip {
+      grid-template-columns: 1fr;
+    }
+    .flip .visual {
+      order: 0;
+    }
+    .visual {
+      position: static;
+      max-width: 26rem;
+    }
+  }
+</style>

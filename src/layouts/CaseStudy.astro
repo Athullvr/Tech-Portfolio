@@ -1,0 +1,396 @@
+---
+import Base from './Base.astro';
+import Glyph from '../components/Glyph.astro';
+import type { Project } from '../data/projects';
+import { statusLabel, projects } from '../data/projects';
+
+interface Props {
+  project: Project;
+  description: string;
+  sections: { id: string; label: string }[];
+  glance: { k: string; v: string }[];
+}
+const { project: p, description, sections, glance } = Astro.props;
+
+// "Next" link: the other featured project.
+const featured = projects.filter((x) => x.caseStudy);
+const other = featured.find((x) => x.slug !== p.slug);
+---
+
+<Base title={p.name} description={description}>
+  <article class="case">
+    <header class="wrap case-head">
+      <a class="back mono" href="/#work"><span class="arrow arrow--w">←</span> All work</a>
+      <div class="head-grid">
+        <div>
+          <p class="meta mono enter" style="--i:0">
+            <span>{p.category}</span>
+            <span class="sep">·</span>
+            <span class="status" data-status={p.status}>{statusLabel[p.status]}</span>
+            {p.statusNote && <span class="sep">·</span>}
+            {p.statusNote && <span>{p.statusNote}</span>}
+          </p>
+          <h1 class="enter" style={`--i:1; view-transition-name: vt-${p.slug}`}>{p.name}</h1>
+          <p class="question enter" style="--i:2">{p.question}</p>
+          <p class="links mono enter" style="--i:3">
+            {
+              p.links.map((l) => (
+                <a class="link" href={l.href} target="_blank" rel="noopener">
+                  {l.label} ↗
+                </a>
+              ))
+            }
+          </p>
+        </div>
+        <div class="head-glyph enter" style="--i:2" aria-hidden="true">
+          <div class="project glyph-plate"><Glyph kind={p.glyph} size="lg" /></div>
+        </div>
+      </div>
+      <dl class="glance enter" style="--i:4">
+        {
+          glance.map((g) => (
+            <div>
+              <dt class="label">{g.k}</dt>
+              <dd>{g.v}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </header>
+
+    <div class="wrap case-body">
+      <nav class="toc" aria-label="On this page">
+        <p class="label">On this page</p>
+        <ol>
+          {
+            sections.map((s) => (
+              <li>
+                <a href={`#${s.id}`} data-toc={s.id}>
+                  {s.label}
+                </a>
+              </li>
+            ))
+          }
+        </ol>
+      </nav>
+      <div class="content">
+        <slot />
+      </div>
+    </div>
+
+    {
+      other && (
+        <footer class="wrap case-next">
+          <a href={other.caseStudy} class="project next-link">
+            <span class="label">Next case study</span>
+            <span class="next-name">
+              {other.name} <span class="arrow arrow--e">→</span>
+            </span>
+            <span class="next-q">{other.question}</span>
+          </a>
+        </footer>
+      )
+    }
+  </article>
+</Base>
+
+<style>
+  .case-head {
+    padding-top: var(--s6);
+  }
+  .back {
+    color: var(--muted);
+    transition: color 0.2s;
+  }
+  .back:hover {
+    color: var(--fg);
+  }
+  .head-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16rem;
+    gap: var(--s7);
+    align-items: end;
+    margin-top: var(--s7);
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    color: var(--muted);
+  }
+  .sep {
+    color: var(--faint);
+  }
+  h1 {
+    margin-top: var(--s4);
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(2.8rem, 7vw, 5rem);
+    letter-spacing: -0.035em;
+    line-height: 1;
+    width: fit-content;
+  }
+  .question {
+    margin-top: var(--s4);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+    line-height: 1.35;
+    color: var(--fg-2);
+    max-width: 40rem;
+  }
+  .links {
+    display: flex;
+    gap: var(--s5);
+    margin-top: var(--s5);
+  }
+  .glyph-plate {
+    padding: 12% 10%;
+    border: 1px solid var(--rule);
+    background: var(--bg-raised);
+  }
+  .glance {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: var(--s7) 0 0;
+    border-top: 1px solid var(--fg);
+  }
+  .glance > div {
+    padding: var(--s4) var(--s4) var(--s4) 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .glance dd {
+    margin: var(--s1) 0 0;
+    font-size: 0.92rem;
+    color: var(--fg-2);
+    padding-right: var(--s4);
+  }
+
+  .case-body {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: clamp(2rem, 5vw, 5rem);
+    margin-top: var(--s8);
+  }
+  .toc {
+    position: sticky;
+    top: 5.5rem;
+    align-self: start;
+  }
+  .toc ol {
+    list-style: none;
+    margin-top: var(--s3);
+    border-left: 1px solid var(--rule);
+  }
+  .toc a {
+    display: block;
+    padding: 0.3rem 0 0.3rem var(--s4);
+    margin-left: -1px;
+    border-left: 1px solid transparent;
+    font-size: 0.86rem;
+    color: var(--muted);
+    transition:
+      color 0.2s,
+      border-color 0.3s;
+  }
+  .toc a:hover {
+    color: var(--fg);
+  }
+  .toc a[aria-current='true'] {
+    color: var(--fg);
+    border-left-color: var(--fg);
+  }
+
+  /* long-form content */
+  .content {
+    max-width: 44rem;
+  }
+  .content :global(section) {
+    padding-bottom: var(--s7);
+    scroll-margin-top: 5rem;
+  }
+  .content :global(section + section) {
+    padding-top: var(--s7);
+    border-top: 1px solid var(--rule);
+  }
+  .content :global(h2) {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(1.6rem, 2.6vw, 2rem);
+    letter-spacing: -0.015em;
+    margin-bottom: var(--s5);
+  }
+  .content :global(h2 .n) {
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: var(--faint);
+    margin-right: var(--s3);
+    vertical-align: 0.4em;
+  }
+  .content :global(h3) {
+    font-family: var(--sans);
+    font-size: 1rem;
+    font-weight: 600;
+    margin: var(--s6) 0 var(--s3);
+  }
+  .content :global(p),
+  .content :global(li) {
+    color: var(--fg-2);
+  }
+  .content :global(:is(ul, ol, .table-wrap, .callout, figure, .formula) + p) {
+    margin-top: var(--s5);
+  }
+  .content :global(p + p) {
+    margin-top: var(--s4);
+  }
+  .content :global(ul.list),
+  .content :global(ol.list) {
+    margin-top: var(--s4);
+    padding-left: 1.2rem;
+  }
+  .content :global(ul.list li + li),
+  .content :global(ol.list li + li) {
+    margin-top: var(--s2);
+  }
+  .content :global(li::marker) {
+    color: var(--faint);
+  }
+  .content :global(strong) {
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .content :global(.callout) {
+    margin-top: var(--s5);
+    padding: var(--s4) var(--s5);
+    border-left: 2px solid var(--accent);
+    background: var(--bg-raised);
+    font-size: 0.95rem;
+  }
+  .content :global(.callout p) {
+    color: var(--fg);
+  }
+  .content :global(.table-wrap) {
+    margin-top: var(--s5);
+    overflow-x: auto;
+    border-top: 1px solid var(--fg);
+  }
+  .content :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .content :global(th),
+  .content :global(td) {
+    text-align: left;
+    padding: 0.55rem 0.75rem 0.55rem 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  .content :global(td.wrap),
+  .content :global(th.wrap) {
+    white-space: normal;
+  }
+  .content :global(th) {
+    font-family: var(--mono);
+    font-weight: 400;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+  .content :global(td.num),
+  .content :global(th.num) {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+  .content :global(tr.hi td) {
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .content :global(.table-note) {
+    margin-top: var(--s2);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .content :global(.formula) {
+    margin-top: var(--s4);
+    padding: var(--s4) var(--s5);
+    border: 1px solid var(--rule);
+    background: var(--bg-raised);
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    line-height: 1.8;
+    overflow-x: auto;
+    white-space: pre;
+    color: var(--fg);
+  }
+
+  .case-next {
+    margin-top: var(--s7);
+  }
+  .next-link {
+    display: grid;
+    gap: var(--s2);
+    padding: var(--s6) 0;
+    border-top: 1px solid var(--fg);
+    border-bottom: 1px solid var(--rule);
+  }
+  .next-name {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 4vw, 3rem);
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    transition: color 0.2s;
+  }
+  .next-link:hover .next-name {
+    color: var(--accent);
+  }
+  .next-q {
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--muted);
+    font-size: 1.1rem;
+  }
+
+  @media (max-width: 56rem) {
+    .head-grid {
+      grid-template-columns: 1fr;
+    }
+    .head-glyph {
+      display: none;
+    }
+    .glance {
+      grid-template-columns: 1fr 1fr;
+    }
+    .case-body {
+      grid-template-columns: minmax(0, 1fr);
+      margin-top: var(--s7);
+    }
+    .toc {
+      display: none;
+    }
+  }
+  @media (max-width: 32rem) {
+    .glance {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  const links = document.querySelectorAll<HTMLAnchorElement>('[data-toc]');
+  const secs = [...links].map((a) => document.getElementById(a.dataset.toc!)).filter(Boolean) as HTMLElement[];
+  if (secs.length && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          links.forEach((a) => a.setAttribute('aria-current', String(a.dataset.toc === e.target.id)));
+        }
+      },
+      { rootMargin: '-30% 0px -60% 0px' },
+    );
+    secs.forEach((s) => io.observe(s));
+  }
+</script>

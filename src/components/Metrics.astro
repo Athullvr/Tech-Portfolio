@@ -1,0 +1,89 @@
+---
+import type { Metric } from '../data/projects';
+interface Props {
+  items: Metric[];
+  compact?: boolean;
+}
+const { items, compact = false } = Astro.props;
+---
+
+<dl class:list={['metrics', { compact }]}>
+  {
+    items.map((m) => (
+      <div class="m">
+        <dt>{m.label}</dt>
+        <dd>
+          {m.from && (
+            <>
+              <span class="from">{m.from}</span>
+              <span class="to" aria-label="to">
+                →
+              </span>
+            </>
+          )}
+          <span class="val">{m.value}</span>
+        </dd>
+      </div>
+    ))
+  }
+</dl>
+
+<style>
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    gap: 0;
+    margin: var(--s5) 0 0;
+    border-top: 1px solid var(--rule);
+  }
+  .m {
+    padding: var(--s3) var(--s4) var(--s3) 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  dt {
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  dd {
+    margin: 0.3rem 0 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .val {
+    font-family: var(--serif);
+    font-size: 1.6rem;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .from {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .to {
+    color: var(--faint);
+    font-size: 0.8rem;
+  }
+  .compact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s5);
+    border: 0;
+    margin-top: var(--s3);
+  }
+  .compact .m {
+    padding: 0;
+    border: 0;
+  }
+  .compact .val {
+    font-size: 1.15rem;
+  }
+  .compact dd {
+    margin-top: 0.1rem;
+  }
+</style>

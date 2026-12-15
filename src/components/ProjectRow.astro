@@ -1,0 +1,152 @@
+---
+import type { Project } from '../data/projects';
+import { statusLabel } from '../data/projects';
+import Glyph from './Glyph.astro';
+import Metrics from './Metrics.astro';
+
+interface Props {
+  project: Project;
+  i: number;
+}
+const { project: p, i } = Astro.props;
+const primary = p.links[0];
+---
+
+<article class="project row" data-reveal style={`--reveal-i:${i % 2}`}>
+  <div class="thumb">
+    <Glyph kind={p.glyph} />
+  </div>
+  <div class="body">
+    <header>
+      <h3>
+        <a href={primary.href} target="_blank" rel="noopener">
+          {p.name}
+          <span class="arrow arrow--ne" aria-hidden="true">↗</span>
+        </a>
+      </h3>
+      <p class="meta mono">
+        <span class="status" data-status={p.status}>{statusLabel[p.status]}</span>
+        {p.statusNote && <span class="note">· {p.statusNote}</span>}
+      </p>
+    </header>
+    <p class="question">{p.question}</p>
+    <p class="summary">{p.summary}</p>
+    {p.role && <p class="role">{p.role}</p>}
+    {p.metrics && <Metrics items={p.metrics} compact />}
+    {p.caveat && <p class="caveat">{p.caveat}</p>}
+    <p class="foot mono">
+      <span class="stack">{p.stack.join(' · ')}</span>
+      {
+        p.links.length > 1 && (
+          <span class="more">
+            {p.links.slice(1).map((l) => (
+              <a class="link" href={l.href} target="_blank" rel="noopener">
+                {l.label} ↗
+              </a>
+            ))}
+          </span>
+        )
+      }
+    </p>
+  </div>
+</article>
+
+<style>
+  .row {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: clamp(1.25rem, 3.5vw, 2.75rem);
+    padding-block: var(--s6);
+    border-top: 1px solid var(--rule);
+  }
+  .thumb {
+    padding: 0.9rem;
+    border: 1px solid var(--rule);
+    background: var(--bg-raised);
+    aspect-ratio: 4 / 3;
+    display: grid;
+    place-items: center;
+    transition: border-color 0.4s;
+  }
+  .row:hover .thumb {
+    border-color: var(--rule-strong);
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 1rem;
+  }
+  h3 {
+    font-family: var(--serif);
+    font-size: 1.55rem;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+  h3 a {
+    transition: color 0.2s;
+  }
+  h3 a:hover {
+    color: var(--accent);
+  }
+  h3 .arrow {
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    color: var(--faint);
+  }
+  .meta {
+    color: var(--muted);
+    font-size: 0.76rem;
+  }
+  .note {
+    color: var(--faint);
+  }
+  .question {
+    margin-top: var(--s2);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 1.1rem;
+    line-height: 1.4;
+    color: var(--fg-2);
+  }
+  .summary {
+    margin-top: var(--s3);
+    color: var(--fg-2);
+    font-size: 0.95rem;
+    max-width: 44rem;
+  }
+  .role {
+    margin-top: var(--s3);
+    font-size: 0.92rem;
+    color: var(--fg);
+    max-width: 44rem;
+  }
+  .caveat {
+    margin-top: var(--s3);
+    font-size: 0.84rem;
+    color: var(--muted);
+    max-width: 44rem;
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s2) var(--s5);
+    margin-top: var(--s4);
+    color: var(--faint);
+    font-size: 0.76rem;
+  }
+  .more {
+    display: inline-flex;
+    gap: var(--s4);
+    color: var(--fg);
+  }
+  @media (max-width: 40rem) {
+    .row {
+      grid-template-columns: 1fr;
+    }
+    .thumb {
+      width: 7.5rem;
+    }
+  }
+</style>

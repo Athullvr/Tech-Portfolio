@@ -1,0 +1,90 @@
+---
+/**
+ * Constellation / node-network backdrop. A few dozen small dots drift slowly and
+ * nearby ones are joined by hairlines. Decorative only: fixed, behind content,
+ * pointer-events none, low opacity. Under prefers-reduced-motion it draws one
+ * static frame. Pauses when the tab is hidden.
+ */
+---
+
+<canvas class="nodes" aria-hidden="true" data-nodes></canvas>
+
+<style>
+  .nodes {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: -1;
+    pointer-events: none;
+    -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 40%, #000 30%, transparent 100%);
+    mask-image: radial-gradient(ellipse 90% 80% at 50% 40%, #000 30%, transparent 100%);
+  }
+</style>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-nodes]');
+  if (canvas) {
+    const ctx = canvas.getContext('2d')!;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    type N = { x: number; y: number; vx: number; vy: number; r: number };
+    let w = 0, h = 0, nodes: N[] = [], raf = 0, link = 150;
+    let mx = -9999, my = -9999;
+
+    const seed = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth; h = window.innerHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.round(Math.min(70, Math.max(26, (w * h) / 24000)));
+      link = Math.max(110, Math.min(170, w / 9));
+      nodes = Array.from({ length: count }, () => ({
+        x: Math.random() * w, y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.22, vy: (Math.random() - 0.5) * 0.22,
+        r: 1 + Math.random() * 1.2,
+      }));
+    };
+
+    const ink = () => getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#111';
+
+    const draw = (step: boolean) => {
+      ctx.clearRect(0, 0, w, h);
+      const c = ink();
+      ctx.fillStyle = c; ctx.strokeStyle = c;
+      for (const n of nodes) {
+        if (step) {
+          n.x += n.vx; n.y += n.vy;
+          if (n.x < -20) n.x = w + 20; else if (n.x > w + 20) n.x = -20;
+          if (n.y < -20) n.y = h + 20; else if (n.y > h + 20) n.y = -20;
+        }
+      }
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (d < link) {
+            ctx.globalAlpha = (1 - d / link) * 0.22;
+            ctx.lineWidth = 0.8;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          }
+        }
+        // Gentle highlight of nodes near the cursor.
+        const near = Math.hypot(a.x - mx, a.y - my) < 160 ? 0.5 : 0.28;
+        ctx.globalAlpha = near;
+        ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const loop = () => { draw(true); raf = requestAnimationFrame(loop); };
+    const start = () => { if (!raf && !reduce.matches) raf = requestAnimationFrame(loop); };
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+
+    seed(); draw(false); start();
+    window.addEventListener('resize', () => { seed(); draw(false); });
+    window.addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; }, { passive: true });
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+    reduce.addEventListener('change', () => (reduce.matches ? (stop(), draw(false)) : start()));
+  }
+</script>

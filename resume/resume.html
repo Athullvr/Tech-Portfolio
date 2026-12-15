@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Athul V.R. — Résumé</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400&display=block" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 9mm 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Open Sans', sans-serif; font-size: 8.4pt; line-height: 1.28; color: #1a1a1a; }
+  a { color: inherit; text-decoration: none; }
+  header { border-bottom: 1.5px solid #1a1a1a; padding-bottom: 7pt; margin-bottom: 4pt; }
+  h1 { font-size: 22pt; font-weight: 700; margin: 0; letter-spacing: -0.3pt; }
+  .tag { font-size: 10.5pt; color: #444; margin: 1pt 0 5pt; }
+  .contact { font-size: 8.6pt; color: #333; display: flex; flex-wrap: wrap; gap: 0 12pt; }
+  h2 { font-size: 9pt; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2pt; color: #1f3fbf;
+       margin: 6pt 0 3pt; padding-bottom: 2pt; border-bottom: 0.6pt solid #ccc; }
+  .item { margin-bottom: 4.5pt; break-inside: avoid; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8pt; }
+  .t { font-weight: 700; font-size: 10pt; }
+  .sub { color: #555; font-size: 8.6pt; }
+  .date { color: #555; font-size: 8.6pt; white-space: nowrap; }
+  ul { margin: 2pt 0 0; padding-left: 12pt; }
+  li { margin-bottom: 1pt; }
+  .t .sub { font-weight: 400; }
+  .stack { font-size: 8.1pt; color: #444; margin-top: 2pt; }
+  .stack b { font-weight: 600; color: #1a1a1a; }
+  .skills div { margin-bottom: 2pt; }
+  .skills b { font-weight: 600; }
+  .awards li { margin-bottom: 1pt; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Athul V.R.</h1>
+  <div class="tag">ML &amp; AI systems — fine-tuning, serving and benchmarking language models</div>
+  <div class="contact">
+    <span>Thrissur, Kerala, India</span>
+    <a href="mailto:athulvr391@gmail.com">athulvr391@gmail.com</a>
+    <a href="https://github.com/Athullvr">github.com/Athullvr</a>
+    <a href="https://www.linkedin.com/in/athul-vr-bb67a8379">linkedin.com/in/athul-vr-bb67a8379</a>
+    <a href="https://x.com/Athulvroffical">x.com/Athulvroffical</a>
+  </div>
+</header>
+
+<h2>Education</h2>
+<div class="item">
+  <div class="row"><span class="t">BTech, Computer Science &amp; Engineering</span><span class="date">2025 – 2029</span></div>
+  <div class="sub">Christ College of Engineering, Irinjalakuda · APJ Abdul Kalam Technological University (KTU) · currently second year</div>
+</div>
+
+<h2>Projects</h2>
+<div class="item">
+  <div class="row"><span class="t">ExtractionLAB <span class="sub">— fine-tuning &amp; inference study</span></span><span class="date">Dec 2026</span></div>
+  <ul>
+    <li>Fine-tuned Qwen2.5-1.5B-Instruct with QLoRA (4-bit NF4, LoRA r=16) on the interfaze-ai/SOB structured-extraction dataset using one Kaggle T4.</li>
+    <li>On 100 paired validation records, strict JSON validity rose from 3% to 99%, schema validity from 3% to 97%, and leaf-entity F1 from 0.03 to 0.76.</li>
+    <li>Served the adapter with SGLang on a 6 GB laptop GPU; measured 2.75× throughput from 1 to 4 concurrent requests and profiled KV-cache pressure up to 6 concurrent long-prompt requests. 31 tests.</li>
+  </ul>
+  <div class="stack"><b>Stack:</b> PyTorch, Transformers, PEFT/QLoRA, bitsandbytes, SGLang, jsonschema, pytest</div>
+</div>
+<div class="item">
+  <div class="row"><span class="t">NVTracker <span class="sub">— cost &amp; margin control plane for inference providers</span></span><span class="date">Dec 2026</span></div>
+  <ul>
+    <li>Ingests per-request token usage and GPU cost windows, allocates each window’s cost across customers (two allocation methods), and reconciles it against versioned per-token prices to report gross margin.</li>
+    <li>Exports billable usage to Stripe Billing Meters (test mode); parsers for LiteLLM and OpenCost payloads.</li>
+    <li>30 passing tests on SQLite, 4 against real PostgreSQL, 8 Alembic migrations.</li>
+  </ul>
+  <div class="stack"><b>Stack:</b> Python, FastAPI, async SQLAlchemy 2, Alembic, PostgreSQL, Stripe API</div>
+</div>
+<div class="item">
+  <div class="row"><span class="t">Citadel Predict <span class="sub">— token &amp; cost estimation for agent tasks · v0.2.0 on PyPI</span></span><span class="date">Nov 2026</span></div>
+  <ul>
+    <li>Predicts a low / expected / high token and USD range before an agent runs, using a gradient-boosted regressor with leave-one-task-out residual intervals (80% empirical coverage on 80 runs of 20 tasks).</li>
+    <li>Shipped as a FastAPI service, Python SDK and CLI, MCP server and web UI, with a PostgreSQL ledger comparing predictions to actual usage.</li>
+  </ul>
+  <div class="stack"><b>Stack:</b> scikit-learn, FastAPI, PostgreSQL, Alembic, MCP, Next.js</div>
+</div>
+<div class="item">
+  <div class="row"><span class="t">Celestin <span class="sub">— project memory for coding agents · team of three</span></span><span class="date">Oct 2026</span></div>
+  <ul>
+    <li>Local MCP server with SQLite FTS5 and local-embedding search merged by Reciprocal Rank Fusion, returning byte-budgeted, source-cited context bundles.</li>
+    <li>Built the retrieval core, hybrid semantic search, a section navigator and the evaluation harness; reduced context size by 35% (dev) and 22% (held-out) with no answers lost.</li>
+  </ul>
+  <div class="stack"><b>Stack:</b> Python, SQLite FTS5, sqlite-vec, fastembed, MCP</div>
+</div>
+<div class="item">
+  <div class="row"><span class="t">SkillScout <span class="sub">— MCP server for agent skill selection · pilot</span></span><span class="date">Nov 2026</span></div>
+  <ul>
+    <li>Three read-only tools (prepare_task, inspect_skill, doctor) that decide whether a coding agent should load a skill and check its compatibility, static security scan and audit evidence.</li>
+  </ul>
+  <div class="stack"><b>Stack:</b> Python, MCP SDK, httpx, pydantic, Typer</div>
+</div>
+
+<h2>Awards</h2>
+<ul class="awards">
+  <li><b>First prize</b>, Hackathena (national), Jyothi Engineering College, 2026 — CascadeNet, a flood-cascade simulation pipeline</li>
+  <li><b>Third prize</b>, Astrava (national), Bengaluru, 2026 — CascadeNet</li>
+  <li><b>Second prize</b>, BeachHack · Hack for Christ (36 hrs), CODE Techletics, CCE, 2026 — anomaly detection for DevOps telemetry</li>
+  <li><b>First prize</b>, Webathon (12 hrs), Christ College of Engineering, 2025</li>
+</ul>
+
+<h2>Events</h2>
+<ul>
+  <li><b>Push to Prod</b>, Bengaluru (hosted by Anthropic), 2026 — one of 150 selected participants</li>
+  <li><b>DevDay Exchange</b>, Kochi, 2026 — built Celestin with a team of three</li>
+  <li>Also: Opus Build, Opus Day, All India FOSS Meet, Codex hackathons, HackQuest ’25 (Rajagiri), HackBattle 2025, KSSJE HackX 2026, IEDC cluster hackathon</li>
+</ul>
+
+<h2>Leadership</h2>
+<ul>
+  <li><b>IPR Lead</b>, IEDC · Christ College of Engineering (2025 – 26) — IP awareness sessions and support for student IP applications; technical volunteer for Belfort of Wall Street and the Thrissur district IEDC summit</li>
+  <li><b>Social Media Lead</b>, μLearn · CCE chapter · <b>Member</b>, FOSS community</li>
+</ul>
+
+<h2>Skills</h2>
+<div class="skills">
+  <div><b>ML &amp; inference:</b> PyTorch, Transformers, PEFT/QLoRA, bitsandbytes, SGLang, scikit-learn, evaluation &amp; benchmarking</div>
+  <div><b>Backend &amp; data:</b> Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL, SQLite (FTS5), Stripe API</div>
+  <div><b>Agents &amp; tooling:</b> MCP servers, retrieval / hybrid search, pytest, Next.js</div>
+</div>
+</body>
+</html>

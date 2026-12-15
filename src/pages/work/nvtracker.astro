@@ -1,0 +1,330 @@
+---
+import CaseStudy from '../../layouts/CaseStudy.astro';
+import { projects } from '../../data/projects';
+
+const project = projects.find((p) => p.slug === 'nvtracker')!;
+
+/*
+ * Sources (NVTracker repo, v0.1.0, Dec 2026): README.md, src/nvtracker/allocation/service.py,
+ * src/nvtracker/reconciliation/service.py, src/nvtracker/integrations/*, src/nvtracker/db/models.py,
+ * src/nvtracker/api/v1/*, tests/ (30 SQLite tests run and passing; 4 PostgreSQL; 1 opt-in live Stripe).
+ */
+
+const sections = [
+  { id: 'problem', label: 'The problem' },
+  { id: 'architecture', label: 'Architecture' },
+  { id: 'allocation', label: 'Cost allocation' },
+  { id: 'margin', label: 'Margin & billing' },
+  { id: 'decisions', label: 'Engineering decisions' },
+  { id: 'status', label: 'What’s real today' },
+  { id: 'testing', label: 'Testing' },
+];
+
+const glance = [
+  { k: 'Type', v: 'Backend service · financial control plane for inference providers' },
+  { k: 'Stack', v: 'Python 3.11+, FastAPI, async SQLAlchemy 2, Alembic, Stripe SDK' },
+  { k: 'Storage', v: 'PostgreSQL 16 (SQLite for fast tests) · Decimal money throughout' },
+  { k: 'Integrates with', v: 'LiteLLM identities · OpenCost allocations · Stripe Billing Meters' },
+  { k: 'Version', v: 'v0.1.0 · Apache 2.0' },
+  { k: 'Tests', v: '30 passing on SQLite · 4 on PostgreSQL · 1 opt-in live Stripe' },
+];
+
+type S = 'Implemented' | 'Parser only' | 'Test mode' | 'Stub' | 'Mock';
+const status: { c: string; s: S; note: string }[] = [
+  { c: 'Identity mapping & resolution', s: 'Implemented', note: 'Maps an external team, user or API key to a customer. LiteLLM’s end_user field is rejected as untrusted.' },
+  { c: 'Usage ingestion', s: 'Implemented', note: 'Canonical usage events, idempotent on request_id; 409 on conflicting replays.' },
+  { c: 'GPU cost windows', s: 'Implemented', note: 'Per-deployment cost over a time window; idempotent, 409 on conflict.' },
+  { c: 'Cost allocation', s: 'Implemented', note: 'TOKEN_PROPORTIONAL and WORKLOAD_WEIGHTED, with exact rounding.' },
+  { c: 'Versioned pricing', s: 'Implemented', note: 'Per-1M-token input / output / cached prices, with overrides; overlaps rejected.' },
+  { c: 'Margin reconciliation', s: 'Implemented', note: 'Revenue, allocated cost, gross margin, with an auditable snapshot.' },
+  { c: 'Stripe Billing Meter export', s: 'Test mode', note: 'Real Stripe API calls; live keys are rejected on purpose.' },
+  { c: 'LiteLLM log adapter', s: 'Parser only', note: 'Parses LiteLLM usage logs; tested on fixtures, not wired to an endpoint.' },
+  { c: 'OpenCost adapter', s: 'Parser only', note: 'Parses /model/allocation GPU cost; tested on fixtures, no live API polling.' },
+  { c: 'vLLM metrics adapter', s: 'Stub', note: 'Turns a metrics dict into a snapshot; does not feed allocation yet.' },
+  { c: 'Chat completions endpoint', s: 'Mock', note: 'OpenAI-compatible endpoint backed by a mock provider, for local development.' },
+];
+const statusKey: Record<S, string> = {
+  Implemented: 'completed',
+  'Test mode': 'prototype',
+  'Parser only': 'experimental',
+  Stub: 'planned',
+  Mock: 'planned',
+};
+---
+
+<CaseStudy
+  project={project}
+  description="NVTracker: a prototype financial control plane for AI inference providers — shared-GPU cost allocation, margin reconciliation against versioned pricing, and Stripe Billing Meter export."
+  sections={sections}
+  glance={glance}
+>
+  <section id="problem">
+    <h2><span class="n">01</span>The problem</h2>
+    <p>
+      A team serving models to many customers from shared GPU deployments sees two kinds of numbers in two different
+      places. Per-request <strong>usage</strong> (tokens in, tokens out, cached tokens) comes from the gateway, for
+      example LiteLLM. Per-deployment <strong>cost</strong> (what a GPU deployment cost over an hour) comes from a
+      tool such as OpenCost.
+    </p>
+    <p>
+      Neither one alone answers the questions that matter financially: what did customer A actually cost, does the
+      price cover it, and what should be billed. NVTracker joins the two in an auditable ledger. It doesn’t replace the
+      gateway, the cost tool or the billing system. It sits between them.
+    </p>
+  </section>
+
+  <section id="architecture">
+    <h2><span class="n">02</span>Architecture</h2>
+    <p>
+      Everything enters through authenticated REST endpoints as canonical, validated records, with no scrapers or
+      background pollers. Source-specific adapters translate LiteLLM and OpenCost payloads into those records.
+    </p>
+
+    <figure class="arch" data-reveal aria-label="NVTracker data flow diagram">
+      <div class="col">
+        <p class="col-h label">In</p>
+        <div class="box"><b>Identity mappings</b><span>team / user / API key → customer</span></div>
+        <div class="box"><b>Usage events</b><span>tokens per request, per deployment</span></div>
+        <div class="box"><b>GPU cost windows</b><span>deployment · start · end · cost</span></div>
+        <div class="box"><b>Pricing policies</b><span>versioned, per 1M tokens</span></div>
+      </div>
+      <div class="flow" aria-hidden="true"><span></span></div>
+      <div class="col core">
+        <p class="col-h label">NVTracker</p>
+        <div class="box strong"><b>Resolve identity</b><span>who made this request?</span></div>
+        <div class="box strong"><b>Allocate cost</b><span>split each window across customers</span></div>
+        <div class="box strong"><b>Reconcile margin</b><span>revenue − allocated cost</span></div>
+      </div>
+      <div class="flow" aria-hidden="true"><span></span></div>
+      <div class="col">
+        <p class="col-h label">Out</p>
+        <div class="box"><b>Stripe meter events</b><span>input · output · cached tokens</span></div>
+        <div class="box"><b>Margin snapshots</b><span>every input referenced by ID</span></div>
+        <div class="box"><b>Unallocated cost</b><span>cost with no usage to attribute</span></div>
+      </div>
+      <figcaption class="mono">Data flow. Every arrow is an API call, not a background job.</figcaption>
+    </figure>
+  </section>
+
+  <section id="allocation">
+    <h2><span class="n">03</span>Cost allocation</h2>
+    <p>
+      For a GPU cost window, NVTracker collects every completed usage event on the same deployment inside
+      <code>[start, end)</code>. It gives each event a weight, then splits the window’s cost by each customer’s share of
+      the total weight. There are two methods:
+    </p>
+    <div class="formula">{`new      = input_tokens − cached_tokens
+
+TOKEN_PROPORTIONAL   w = new + output + cached
+WORKLOAD_WEIGHTED    w = 1.0·new + 2.0·output + 0.25·cached
+
+cost(customer) = window_cost × Σw(customer) / Σw(all)`}</div>
+    <p>
+      Token-proportional treats every token the same. Workload-weighted is a rough model of GPU effort: decode tokens
+      are more expensive than prefill, and cached prefix tokens are cheap. The weights are configurable defaults, not
+      measured constants.
+    </p>
+    <h3>Details that matter for money</h3>
+    <ul class="list">
+      <li>Costs are rounded to 1e-6 and any rounding residual goes to the largest consumer, so allocations always sum exactly to the window’s cost.</li>
+      <li>Runs are idempotent per window, method and version, so re-running an allocation never double-counts.</li>
+      <li>A window is marked unallocated instead of guessed when there is no usage, when the workload is zero, or (for WORKLOAD_WEIGHTED) when cached-token telemetry is missing.</li>
+    </ul>
+  </section>
+
+  <section id="margin">
+    <h2><span class="n">04</span>Margin &amp; billing</h2>
+    <p>
+      A reconciliation computes revenue for a customer and period from that customer’s usage and the pricing policy
+      that applies. The most specific policy wins, in this order: customer and model, customer, model, then global.
+      Cached tokens are not double-counted. Allocated infrastructure cost is subtracted from revenue to give gross
+      profit and gross margin.
+    </p>
+    <p>
+      A margin is only reported when the inputs are complete. A reconciliation can end up <code>complete</code>,
+      <code>partial_missing_infra_cost</code>, <code>partial_missing_usage</code>,
+      <code>partial_missing_cached_telemetry</code> or <code>no_activity</code>. Each one stores a snapshot of the
+      policy rates, allocation IDs and event totals it used, so the number can be audited later.
+    </p>
+    <p>
+      Only complete reconciliations can be exported to <strong>Stripe Billing Meters</strong>, as three meter events
+      (non-cached input, output and cached tokens). Each event has a deterministic identifier, so a retry can’t bill
+      twice. Exports go through <code>pending → accepted / failed / uncertain → verified</code>, and verification
+      compares against Stripe’s event summaries.
+    </p>
+  </section>
+
+  <section id="decisions">
+    <h2><span class="n">05</span>Engineering decisions</h2>
+    <ul class="list">
+      <li><strong>Decimal everywhere.</strong> Money and shares use Python <code>Decimal</code> and PostgreSQL <code>NUMERIC</code>, never floats.</li>
+      <li><strong>Idempotent ingestion with conflict detection.</strong> Replaying the same request is a no-op. Replaying the same ID with different data returns a <code>409</code> instead of silently overwriting.</li>
+      <li><strong>Untrusted identity fields are refused.</strong> A caller can set LiteLLM’s <code>end_user</code>, so it is never used for attribution.</li>
+      <li><strong>Safe by default with billing.</strong> Live Stripe keys are rejected in code, and production secrets are validated at start-up.</li>
+      <li><strong>Hashed credentials.</strong> API keys are stored as HMAC hashes.</li>
+    </ul>
+  </section>
+
+  <section id="status">
+    <h2><span class="n">06</span>What’s real today</h2>
+    <p>
+      NVTracker is a working prototype, so this table separates what is implemented from what exists only as a parser
+      or a stub.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Implementation status by component</caption>
+        <thead>
+          <tr><th>Component</th><th>Status</th><th class="wrap">Notes</th></tr>
+        </thead>
+        <tbody>
+          {
+            status.map((r) => (
+              <tr>
+                <td>{r.c}</td>
+                <td>
+                  <span class="status mono st" data-status={statusKey[r.s]}>
+                    {r.s}
+                  </span>
+                </td>
+                <td class="wrap">{r.note}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <h3>Not done yet</h3>
+    <ul class="list">
+      <li>No scheduled ingestion: the LiteLLM and OpenCost parsers exist, but nothing pulls from those systems automatically.</li>
+      <li>vLLM serving metrics (running requests, cache usage) don’t yet influence how cost is allocated.</li>
+      <li>There is no real inference backend, and Stripe has only been exercised in test mode.</li>
+    </ul>
+  </section>
+
+  <section id="testing">
+    <h2><span class="n">07</span>Testing</h2>
+    <p>
+      There are 35 tests. <strong>30 run against in-memory SQLite</strong> and pass. They cover auth and API keys,
+      customer isolation, idempotency and conflicts, allocation rounding and edge cases, pricing overlaps,
+      cached-token semantics, partial reconciliation, the Stripe export lifecycle and live-mode rejection.
+    </p>
+    <p>
+      <strong>Four run against a real PostgreSQL 16</strong> through Docker Compose. They cover concurrent row-locking
+      retries, <code>NUMERIC</code> precision, concurrent allocation, and an end-to-end OpenCost multi-workload
+      scenario. One more test calls the real Stripe test-mode API and only runs when explicitly enabled.
+    </p>
+    <p>
+      Source on <a class="link" href="https://github.com/Athullvr/NVTracker" target="_blank" rel="noopener">GitHub ↗</a>
+    </p>
+  </section>
+</CaseStudy>
+
+<style>
+  .arch {
+    display: grid;
+    grid-template-columns: 1fr 2rem 1fr 2rem 1fr;
+    align-items: center;
+    gap: 0;
+    margin: var(--s6) 0 0;
+    padding: var(--s5);
+    border: 1px solid var(--rule);
+    background: var(--bg-raised);
+  }
+  .col {
+    display: grid;
+    gap: var(--s2);
+  }
+  .col-h {
+    margin-bottom: var(--s1);
+  }
+  .box {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--rule-strong);
+    background: var(--bg);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    transition:
+      transform 0.6s var(--ease-out),
+      opacity 0.6s var(--ease-out),
+      border-color 0.3s;
+  }
+  .box b {
+    font-weight: 500;
+    color: var(--fg);
+  }
+  .box span {
+    color: var(--muted);
+    font-size: 0.76rem;
+  }
+  .box.strong {
+    border-color: var(--fg);
+  }
+  .core .box:hover,
+  .box:hover {
+    border-color: var(--accent);
+  }
+  .flow {
+    position: relative;
+    height: 100%;
+    display: grid;
+    place-items: center;
+  }
+  .flow span {
+    position: relative;
+    width: 100%;
+    height: 1px;
+    background: var(--rule-strong);
+    overflow: hidden;
+  }
+  /* A single pulse travels along each connector when the diagram enters. */
+  .flow span::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 -40%;
+    width: 40%;
+    background: var(--accent);
+  }
+  :global(.js) .arch.is-in .flow span::after {
+    animation: pulse 1.4s var(--ease-in-out) 0.4s 2 both;
+  }
+  .flow + .col .box {
+    transition-delay: 0.2s;
+  }
+  @keyframes pulse {
+    to {
+      transform: translateX(350%);
+    }
+  }
+  :global(.js) .arch:not(.is-in) .box {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  .arch figcaption {
+    grid-column: 1 / -1;
+    margin-top: var(--s4);
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+  .st {
+    font-size: 0.76rem;
+  }
+  @media (max-width: 44rem) {
+    .arch {
+      grid-template-columns: 1fr;
+      gap: var(--s3);
+    }
+    .flow {
+      height: 1.5rem;
+    }
+    .flow span {
+      width: 1px;
+      height: 100%;
+    }
+    .flow span::after {
+      display: none;
+    }
+  }
+</style>

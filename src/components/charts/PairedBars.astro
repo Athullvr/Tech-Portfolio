@@ -1,0 +1,147 @@
+---
+/**
+ * Horizontal paired bars: a baseline vs a treatment for several metrics on a
+ * shared 0–1 scale. Built in HTML/CSS (not SVG) so text stays legible at any
+ * width. Values are direct-labelled, a legend names the series, each bar has
+ * a native tooltip, and the figure has a text description. Pair with a table.
+ */
+interface Row {
+  label: string;
+  base: number;
+  treat: number;
+  fmt?: 'pct' | 'dec';
+}
+interface Props {
+  rows: Row[];
+  baseLabel: string;
+  treatLabel: string;
+  caption: string;
+}
+const { rows, baseLabel, treatLabel, caption } = Astro.props;
+const f = (v: number, fmt: Row['fmt'] = 'pct') => (fmt === 'pct' ? `${Math.round(v * 100)}%` : v.toFixed(2));
+const pct = (v: number) => `${Math.max(0.6, v * 100)}%`;
+const desc = rows.map((r) => `${r.label}: ${baseLabel} ${f(r.base, r.fmt)}, ${treatLabel} ${f(r.treat, r.fmt)}`).join('; ');
+---
+
+<figure class="chart" data-reveal>
+  <p class="sr-only">{`${caption} ${desc}`}</p>
+  <div class="legend mono" aria-hidden="true">
+    <span><i class="sw base"></i>{baseLabel}</span>
+    <span><i class="sw treat"></i>{treatLabel}</span>
+  </div>
+  <div class="rows" aria-hidden="true">
+    {
+      rows.map((r, i) => (
+        <div class="row" style={`--i:${i}`}>
+          <p class="lbl">{r.label}</p>
+          <div class="bars">
+            <div class="track">
+              <span class="bar base" style={`width:${pct(r.base)}`} title={`${r.label} — ${baseLabel}: ${f(r.base, r.fmt)}`} />
+              <span class="val muted">{f(r.base, r.fmt)}</span>
+            </div>
+            <div class="track">
+              <span class="bar treat" style={`width:${pct(r.treat)}`} title={`${r.label} — ${treatLabel}: ${f(r.treat, r.fmt)}`} />
+              <span class="val">{f(r.treat, r.fmt)}</span>
+            </div>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+  <figcaption class="mono">{caption}</figcaption>
+</figure>
+
+<style>
+  .chart {
+    margin: var(--s6) 0;
+    padding: var(--s5);
+    background: var(--bg-raised);
+    border: 1px solid var(--rule);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s5);
+    margin-bottom: var(--s5);
+    font-size: 0.76rem;
+    color: var(--fg-2);
+  }
+  .sw {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 0.45rem;
+    vertical-align: -1px;
+    border-radius: 2px;
+  }
+  .base {
+    background: var(--chart-base);
+  }
+  .treat {
+    background: var(--chart-accent);
+  }
+  .rows {
+    display: grid;
+    gap: var(--s4);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    gap: var(--s4);
+    align-items: center;
+  }
+  .lbl {
+    font-size: 0.85rem;
+    color: var(--fg) !important;
+  }
+  .bars {
+    display: grid;
+    gap: 3px;
+    /* recessive quarter gridlines */
+    background-image: linear-gradient(to right, var(--rule) 1px, transparent 1px);
+    background-size: calc((100% - 3.2rem) / 4) 100%;
+    padding-right: 3.2rem;
+  }
+  .track {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 10px;
+  }
+  .bar {
+    display: block;
+    height: 10px;
+    border-radius: 0 3px 3px 0;
+    flex: none;
+    transform-origin: left;
+    transition: transform 1.1s var(--ease-out);
+    transition-delay: calc(var(--i) * 90ms + 150ms);
+  }
+  :global(.js) .chart:not(:global(.is-in)) .bar {
+    transform: scaleX(0);
+  }
+  .val {
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+  .val.muted {
+    color: var(--muted);
+  }
+  figcaption {
+    margin-top: var(--s5);
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+  @media (max-width: 40rem) {
+    .chart {
+      padding: var(--s4);
+    }
+    .row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s2);
+    }
+  }
+</style>

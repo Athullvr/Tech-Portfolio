@@ -1,0 +1,107 @@
+---
+/**
+ * A vertical flow diagram built from an ordered list — readable as plain
+ * text, drawn as a diagram. The connecting line draws itself on reveal.
+ */
+interface Step {
+  title: string;
+  detail: string;
+  tag?: string;
+  /** visual emphasis for key steps */
+  key?: boolean;
+}
+interface Props {
+  steps: Step[];
+  label: string;
+}
+const { steps, label } = Astro.props;
+---
+
+<ol class="pipe" aria-label={label} data-reveal>
+  {
+    steps.map((s, i) => (
+      <li class:list={{ key: s.key }} style={`--i:${i}`}>
+        <span class="node" aria-hidden="true" />
+        <div class="txt">
+          <p class="title">
+            <span class="idx mono">{String(i + 1).padStart(2, '0')}</span>
+            {s.title}
+            {s.tag && <span class="tag mono">{s.tag}</span>}
+          </p>
+          <p class="detail">{s.detail}</p>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .pipe {
+    position: relative;
+    list-style: none;
+    margin-top: var(--s5);
+    padding-left: 0;
+  }
+  .pipe::before {
+    content: '';
+    position: absolute;
+    left: 5px;
+    top: 0.7rem;
+    bottom: 0.9rem;
+    width: 1px;
+    background: var(--rule-strong);
+    transform-origin: top;
+    transition: transform 1.6s var(--ease-in-out);
+  }
+  :global(.js) .pipe:not(:global(.is-in))::before {
+    transform: scaleY(0);
+  }
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 11px 1fr;
+    gap: var(--s4);
+    padding-block: var(--s2) var(--s3);
+  }
+  .node {
+    width: 11px;
+    height: 11px;
+    margin-top: 0.42rem;
+    background: var(--bg);
+    border: 1px solid var(--fg);
+    z-index: 1;
+    transition:
+      background 0.4s,
+      transform 0.5s var(--ease-out);
+    transition-delay: calc(var(--i) * 160ms + 200ms);
+  }
+  .key .node {
+    background: var(--fg);
+  }
+  :global(.js) .pipe:not(:global(.is-in)) .node {
+    transform: scale(0);
+  }
+  .title {
+    font-weight: 500;
+    color: var(--fg) !important;
+  }
+  .idx {
+    color: var(--faint);
+    margin-right: 0.6rem;
+    font-size: 0.7rem;
+  }
+  .tag {
+    margin-left: 0.6rem;
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 3px;
+    font-size: 0.76rem;
+    color: var(--muted);
+    vertical-align: 0.1em;
+    white-space: nowrap;
+  }
+  .detail {
+    margin-top: 0.15rem !important;
+    font-size: 0.9rem;
+  }
+</style>

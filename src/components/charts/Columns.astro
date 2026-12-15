@@ -1,0 +1,104 @@
+---
+/**
+ * Small single-series column chart (one measure, a few categories).
+ * One highlighted column may be drawn in the accent; everything else in ink.
+ */
+interface Col {
+  label: string;
+  value: number;
+  display: string;
+}
+interface Props {
+  title: string;
+  unit?: string;
+  cols: Col[];
+  max: number;
+  highlight?: number;
+  note?: string;
+}
+const { title, unit = '', cols, max, highlight = -1, note } = Astro.props;
+const W = 200;
+const H = 130;
+const top = 20;
+const base = H - 22;
+const colW = 28;
+const step = (W - 20) / cols.length;
+const desc = cols.map((c) => `${c.label}: ${c.display}${unit}`).join(', ');
+---
+
+<figure class="cols" data-reveal>
+  <p class="t">{title}</p>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}. ${desc}`}>
+    <line class="axis" x1="0" x2={W} y1={base} y2={base}></line>
+    {
+      cols.map((c, i) => {
+        const h = Math.max(2, (c.value / max) * (base - top));
+        const x = 10 + i * step + (step - colW) / 2;
+        return (
+          <g style={`--i:${i}`}>
+            <rect class:list={['col', { hi: i === highlight }]} x={x} y={base - h} width={colW} height={h} rx="3">
+              <title>{`${c.label}: ${c.display}${unit}`}</title>
+            </rect>
+            <text class="v" x={x + colW / 2} y={base - h - 7} text-anchor="middle">
+              {c.display}
+            </text>
+            <text class="l" x={x + colW / 2} y={H - 4} text-anchor="middle">
+              {c.label}
+            </text>
+          </g>
+        );
+      })
+    }
+  </svg>
+  {note && <figcaption>{note}</figcaption>}
+</figure>
+
+<style>
+  .cols {
+    margin: 0;
+  }
+  .t {
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: var(--fg-2);
+    margin-bottom: var(--s3);
+    min-height: 2.8em;
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .axis {
+    stroke: var(--rule-strong);
+  }
+  .col {
+    fill: var(--chart-base);
+    transform-box: fill-box;
+    transform-origin: bottom;
+  }
+  .col.hi {
+    fill: var(--chart-accent);
+  }
+  :global(.js) .cols:not(:global(.is-in)) .col {
+    transform: scaleY(0);
+  }
+  :global(.js) .cols .col {
+    transition: transform 1s var(--ease-out);
+    transition-delay: calc(var(--i) * 100ms + 150ms);
+  }
+  .v,
+  .l {
+    font-family: var(--mono);
+    font-size: 11px;
+    fill: var(--fg);
+  }
+  .l {
+    fill: var(--muted);
+  }
+  figcaption {
+    margin-top: var(--s2);
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+</style>

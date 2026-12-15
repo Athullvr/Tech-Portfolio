@@ -1,0 +1,502 @@
+---
+/**
+ * A toy continuous-batching scheduler — the site's small "living" element.
+ * Purely illustrative: units are abstract KV blocks and ticks, not real
+ * measurements. Six slots echo the C=6 runs in ExtractionLAB.
+ */
+interface Props {
+  slots?: number;
+}
+const { slots = 6 } = Astro.props;
+---
+
+<figure class="sched" data-sched data-slots={slots}>
+  <div class="frame">
+    <div class="canvas-wrap">
+      <canvas aria-hidden="true"></canvas>
+      <button class="hit" type="button" data-send tabindex="-1" aria-hidden="true"></button>
+    </div>
+    <div class="readout mono" aria-hidden="true">
+      <span><i class="k">running</i> <b data-s="running">0</b>/{slots}</span>
+      <span><i class="k">queued</i> <b data-s="queued">0</b></span>
+      <span><i class="k">kv</i> <b data-s="kv">0%</b></span>
+      <span><i class="k">done</i> <b data-s="done">0</b></span>
+      <span class="detail" data-s="detail"></span>
+    </div>
+  </div>
+  <figcaption>
+    <span>
+      A toy continuous-batching scheduler. Requests wait in a queue, get admitted when a slot <em>and</em> enough KV-cache
+      are free, prefill, then decode one token per step alongside each other. Six slots, like the <a
+        class="link"
+        href="/work/extractionlab#serving">C=6 runs</a
+      > in ExtractionLAB.
+    </span>
+    <button class="send mono" type="button" data-send>
+      <span class="send-dot" aria-hidden="true"></span>Send a request
+    </button>
+  </figcaption>
+</figure>
+
+<style>
+  .sched {
+    margin: 0;
+  }
+  .frame {
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding-block: var(--s4) var(--s3);
+  }
+  .canvas-wrap {
+    position: relative;
+  }
+  canvas {
+    width: 100%;
+    height: 168px;
+  }
+  .hit {
+    position: absolute;
+    inset: 0;
+    background: none;
+    border: 0;
+    cursor: crosshair;
+    padding: 0;
+  }
+  .hit:focus-visible {
+    outline-offset: 4px;
+  }
+  .readout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.4rem;
+    margin-top: var(--s3);
+    color: var(--muted);
+    font-size: 0.76rem;
+    min-height: 1.2rem;
+  }
+  .readout .k {
+    font-style: normal;
+    color: var(--faint);
+  }
+  .readout b {
+    font-weight: 500;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+  }
+  .readout .detail {
+    margin-left: auto;
+    color: var(--fg-2);
+  }
+  figcaption {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: var(--s4);
+    align-items: baseline;
+    margin-top: var(--s3);
+    font-size: 0.85rem;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  figcaption .label {
+    color: var(--faint);
+  }
+  .send {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.76rem;
+    color: var(--fg);
+    transition:
+      border-color 0.2s,
+      background 0.2s;
+  }
+  .send:hover {
+    border-color: var(--fg);
+  }
+  .send:active {
+    transform: translateY(1px);
+  }
+  .send-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+  }
+  @media (max-width: 40rem) {
+    canvas {
+      height: 150px;
+    }
+    figcaption {
+      grid-template-columns: 1fr;
+      gap: var(--s2);
+    }
+    figcaption .label {
+      display: none;
+    }
+    .send {
+      justify-self: start;
+    }
+    .readout .detail {
+      flex-basis: 100%;
+      margin-left: 0;
+    }
+  }
+</style>
+
+<script>
+  type State = 'prefill' | 'decode' | 'done';
+  interface Req {
+    id: number;
+    prompt: number; // KV blocks for the prompt
+    out: number; // tokens to generate (1 block each, abstract)
+    filled: number; // prefill progress
+    gen: number;
+    state: State;
+    fade: number;
+  }
+
+  const TICK_MS = 70;
+  const AUTO_REQUESTS = 14;
+  const rand = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
+
+  class Sim {
+    slots: (Req | null)[];
+    queue: Req[] = [];
+    done = 0;
+    id = 1;
+    capacity: number;
+    blocked: '' | 'kv' | 'slots' = '';
+    constructor(n: number) {
+      this.slots = Array(n).fill(null);
+      // Tight enough that the KV-cache, not just slot count, sometimes gates admission.
+      this.capacity = n * 44;
+    }
+    enqueue() {
+      const r: Req = { id: this.id++, prompt: rand(8, 34), out: rand(8, 48), filled: 0, gen: 0, state: 'prefill', fade: 0 };
+      this.queue.push(r);
+      this.admit();
+      return r;
+    }
+    reserved() {
+      return this.slots.reduce((s, r) => s + (r && r.state !== 'done' ? r.prompt + r.out : 0), 0);
+    }
+    used() {
+      return this.slots.reduce((s, r) => s + (r && r.state !== 'done' ? r.filled + r.gen : 0), 0);
+    }
+    running() {
+      return this.slots.filter((r) => r && r.state !== 'done').length;
+    }
+    admit() {
+      this.blocked = '';
+      while (this.queue.length) {
+        const free = this.slots.findIndex((s) => s === null);
+        if (free < 0) {
+          this.blocked = 'slots';
+          break;
+        }
+        const r = this.queue[0];
+        if (this.reserved() + r.prompt + r.out > this.capacity) {
+          this.blocked = 'kv';
+          break;
+        }
+        this.queue.shift();
+        this.slots[free] = r;
+      }
+    }
+    step() {
+      this.slots.forEach((r, i) => {
+        if (!r) return;
+        if (r.state === 'prefill') {
+          // Prefill is fast and wide: the whole prompt lands in a few steps.
+          r.filled = Math.min(r.prompt, r.filled + Math.ceil(r.prompt / 3));
+          if (r.filled >= r.prompt) r.state = 'decode';
+        } else if (r.state === 'decode') {
+          r.gen++;
+          if (r.gen >= r.out) {
+            r.state = 'done';
+            r.fade = 7;
+            this.done++;
+          }
+        } else if (--r.fade <= 0) {
+          this.slots[i] = null;
+        }
+      });
+      this.admit();
+    }
+    idle() {
+      return !this.queue.length && this.slots.every((s) => s === null);
+    }
+  }
+
+  function mount(root: HTMLElement) {
+    const n = Number(root.dataset.slots) || 6;
+    const canvas = root.querySelector('canvas')!;
+    const ctx = canvas.getContext('2d')!;
+    const out = (k: string) => root.querySelector<HTMLElement>(`[data-s="${k}"]`)!;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const sim = new Sim(n);
+
+    let W = 0,
+      H = 0,
+      dpr = 1;
+    let colors: Record<string, string> = {};
+    let hoverLane = -1;
+    let visible = false;
+    let raf = 0;
+    let last = 0;
+    let acc = 0;
+    let autoLeft = AUTO_REQUESTS;
+    let nextArrival = 300;
+    const flashes: { lane: number; t: number }[] = [];
+
+    const readColors = () => {
+      const cs = getComputedStyle(document.documentElement);
+      for (const k of ['fg', 'fg-2', 'muted', 'faint', 'rule', 'rule-strong', 'accent', 'bg'])
+        colors[k] = cs.getPropertyValue(`--${k}`).trim();
+    };
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = rect.width;
+      H = rect.height;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    };
+
+    // Geometry: [queue | lanes]  with a KV bar underneath.
+    const geo = () => {
+      const narrow = W < 520;
+      const qW = narrow ? 44 : 92;
+      const labelW = narrow ? 22 : 28;
+      const lanesX = qW + 18 + labelW;
+      const kvH = 22;
+      const laneGap = narrow ? 5 : 6;
+      const laneH = Math.max(10, Math.floor((H - kvH - 14 - laneGap * (n - 1)) / n));
+      const maxCells = 34 + 48;
+      const pitch = Math.max(2.5, Math.min(9, (W - lanesX) / maxCells));
+      return { qW, labelW, lanesX, kvH, laneGap, laneH, pitch, narrow };
+    };
+
+    function draw() {
+      if (!W) return;
+      const g = geo();
+      ctx.clearRect(0, 0, W, H);
+      const mono = getComputedStyle(root).getPropertyValue('--mono') || 'monospace';
+      ctx.font = `10px ${mono}`;
+      ctx.textBaseline = 'middle';
+
+      // Queue: a little grid of waiting requests.
+      const cell = 8,
+        gap = 3,
+        cols = Math.max(1, Math.floor((g.qW + gap) / (cell + gap)));
+      const lanesH = n * g.laneH + (n - 1) * g.laneGap;
+      const maxShown = cols * Math.floor((lanesH + gap) / (cell + gap));
+      sim.queue.slice(0, maxShown).forEach((_, i) => {
+        const cx = (i % cols) * (cell + gap);
+        const cy = lanesH - cell - Math.floor(i / cols) * (cell + gap);
+        ctx.fillStyle = sim.blocked === 'kv' && i === 0 ? colors.accent : colors['fg-2'];
+        ctx.globalAlpha = i === 0 ? 1 : 0.55;
+        ctx.fillRect(cx, cy, cell, cell);
+      });
+      ctx.globalAlpha = 1;
+      if (!sim.queue.length) {
+        ctx.fillStyle = colors.faint;
+        ctx.fillText(g.narrow ? 'q' : 'queue', 0, lanesH - 5);
+      }
+      // separator
+      ctx.fillStyle = colors.rule;
+      ctx.fillRect(g.qW + 9, 0, 1, lanesH);
+
+      // Lanes
+      for (let i = 0; i < n; i++) {
+        const y = i * (g.laneH + g.laneGap);
+        const r = sim.slots[i];
+        const lx = g.lanesX;
+        ctx.fillStyle = i === hoverLane ? colors.fg : colors.faint;
+        ctx.fillText(`s${i + 1}`, g.qW + 18, y + g.laneH / 2);
+        // lane baseline
+        ctx.fillStyle = colors.rule;
+        ctx.fillRect(lx, y + g.laneH - 1, W - lx, 1);
+        if (!r) continue;
+        const alpha = r.state === 'done' ? r.fade / 8 : 1;
+        const cw = Math.max(1.5, g.pitch - 1);
+        // prompt / prefill: muted solid block
+        ctx.globalAlpha = alpha * (i === hoverLane || hoverLane < 0 ? 1 : 0.5);
+        ctx.fillStyle = colors.muted;
+        ctx.globalAlpha *= 0.55;
+        ctx.fillRect(lx, y + 1, r.filled * g.pitch - 1, g.laneH - 3);
+        ctx.globalAlpha = alpha * (i === hoverLane || hoverLane < 0 ? 1 : 0.5);
+        // generated tokens: discrete cells
+        ctx.fillStyle = colors.fg;
+        const gx = lx + r.prompt * g.pitch + 2;
+        for (let t = 0; t < r.gen; t++) {
+          if (r.state === 'decode' && t === r.gen - 1) ctx.fillStyle = colors.accent;
+          ctx.fillRect(gx + t * g.pitch, y + 1, cw, g.laneH - 3);
+        }
+        // remaining budget, as a faint outline of the reservation
+        if (r.state !== 'done') {
+          ctx.globalAlpha = 0.6;
+          ctx.fillStyle = colors.rule;
+          const rx = gx + r.gen * g.pitch;
+          const rw = (r.out - r.gen) * g.pitch - 1;
+          if (rw > 0) ctx.fillRect(rx, y + g.laneH - 3, rw, 2);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // completion flashes at end of lane
+      for (const f of flashes) {
+        const y = f.lane * (g.laneH + g.laneGap);
+        ctx.globalAlpha = f.t / 10;
+        ctx.fillStyle = colors.accent;
+        ctx.fillRect(W - 3, y, 3, g.laneH - 2);
+      }
+      ctx.globalAlpha = 1;
+
+      // KV bar
+      const ky = H - g.kvH + 6;
+      const kx = g.lanesX;
+      const kw = W - kx;
+      const used = sim.used() / sim.capacity;
+      const reserved = sim.reserved() / sim.capacity;
+      ctx.fillStyle = colors.faint;
+      ctx.fillText('kv', g.qW + 18, ky + 4);
+      ctx.fillStyle = colors.rule;
+      ctx.fillRect(kx, ky, kw, 8);
+      ctx.fillStyle = colors['rule-strong'];
+      ctx.fillRect(kx, ky, kw * Math.min(1, reserved), 8);
+      ctx.fillStyle = sim.blocked === 'kv' ? colors.accent : colors.fg;
+      ctx.fillRect(kx, ky, kw * Math.min(1, used), 8);
+
+      // status (DOM text — crisp and selectable)
+      out('running').textContent = String(sim.running());
+      out('queued').textContent = String(sim.queue.length);
+      out('kv').textContent = `${Math.round(used * 100)}%`;
+      out('done').textContent = String(sim.done);
+      out('detail').textContent = detail();
+    }
+
+    function detail() {
+      if (hoverLane >= 0) {
+        const r = sim.slots[hoverLane];
+        if (!r) return `slot ${hoverLane + 1} · idle`;
+        if (r.state === 'prefill') return `req ${r.id} · prefilling ${r.prompt} blocks`;
+        if (r.state === 'decode') return `req ${r.id} · token ${r.gen}/${r.out}`;
+        return `req ${r.id} · finished, freeing its KV blocks`;
+      }
+      if (sim.blocked === 'kv') return 'next request is waiting for KV-cache, not a slot';
+      if (sim.blocked === 'slots') return 'all slots busy';
+      if (sim.idle()) return 'idle · click to send a request';
+      return '';
+    }
+
+    function step() {
+      const before = sim.slots.map((r) => r?.state);
+      sim.step();
+      sim.slots.forEach((r, i) => {
+        if (r?.state === 'done' && before[i] === 'decode') flashes.push({ lane: i, t: 10 });
+      });
+      for (let i = flashes.length - 1; i >= 0; i--) if (--flashes[i].t <= 0) flashes.splice(i, 1);
+    }
+
+    function frame(t: number) {
+      raf = 0;
+      if (!visible) return;
+      const dt = Math.min(100, t - (last || t));
+      last = t;
+      acc += dt;
+      if (autoLeft > 0) {
+        nextArrival -= dt;
+        while (nextArrival <= 0 && autoLeft > 0) {
+          sim.enqueue();
+          autoLeft--;
+          // Poisson-ish arrivals, bursty on purpose.
+          nextArrival += -Math.log(1 - Math.random()) * 380;
+        }
+      }
+      while (acc >= TICK_MS) {
+        step();
+        acc -= TICK_MS;
+      }
+      draw();
+      if (!sim.idle() || autoLeft > 0 || flashes.length) raf = requestAnimationFrame(frame);
+      else last = 0;
+    }
+
+    const kick = () => {
+      if (!raf && visible) {
+        last = 0;
+        raf = requestAnimationFrame(frame);
+      }
+    };
+
+    const send = (count = 1) => {
+      for (let i = 0; i < count; i++) sim.enqueue();
+      if (reduce.matches) {
+        // No animation: advance the simulation and show the resulting state.
+        for (let i = 0; i < 14; i++) step();
+        flashes.length = 0;
+        draw();
+      } else kick();
+    };
+
+    // Reduced motion: no auto arrivals; show a representative static frame.
+    if (reduce.matches) {
+      autoLeft = 0;
+      for (let i = 0; i < 9; i++) sim.enqueue();
+      for (let i = 0; i < 22; i++) step();
+      flashes.length = 0;
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-send]').forEach((b) =>
+      b.addEventListener('click', (e) => send((e as MouseEvent).shiftKey ? 4 : 1)),
+    );
+
+    const hit = root.querySelector<HTMLElement>('.hit')!;
+    hit.addEventListener('pointermove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const g = geo();
+      const y = e.clientY - rect.top;
+      const x = e.clientX - rect.left;
+      const lane = Math.floor(y / (g.laneH + g.laneGap));
+      const next = x > g.qW + 10 && lane >= 0 && lane < n ? lane : -1;
+      if (next !== hoverLane) {
+        hoverLane = next;
+        draw();
+      }
+    });
+    hit.addEventListener('pointerleave', () => {
+      hoverLane = -1;
+      draw();
+    });
+
+    readColors();
+    window.addEventListener('themechange', () => {
+      readColors();
+      draw();
+    });
+    new ResizeObserver(resize).observe(canvas);
+    new IntersectionObserver(
+      ([e]) => {
+        visible = e.isIntersecting && document.visibilityState === 'visible';
+        if (visible) kick();
+      },
+      { threshold: 0.15 },
+    ).observe(root);
+    document.addEventListener('visibilitychange', () => {
+      visible = document.visibilityState === 'visible' && root.getBoundingClientRect().top < innerHeight;
+      if (visible) kick();
+    });
+    document.fonts?.ready.then(draw);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-sched]').forEach(mount);
+</script>

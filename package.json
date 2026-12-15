@@ -1,0 +1,24 @@
+{
+  "name": "athul-vr-portfolio",
+  "type": "module",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Athul V.R. — personal website",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/sitemap": "^3.7.8",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource-variable/open-sans": "^5.3.1",
+    "astro": "^7.5.1",
+    "sharp": "^0.35.6",
+    "typescript": "^6.0.3"
+  }
+}

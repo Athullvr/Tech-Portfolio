@@ -1,0 +1,74 @@
+---
+/**
+ * Mesh-gradient backdrop: three large, blurred colour blobs drifting very slowly
+ * behind the page. Pure CSS (no JS), fixed, decorative, theme-aware. Colours are
+ * pale on the light theme and deep on the dark one, so text contrast is unaffected.
+ * Motion is disabled under prefers-reduced-motion.
+ */
+---
+
+<div class="mesh" aria-hidden="true">
+  <span class="blob b1"></span>
+  <span class="blob b2"></span>
+  <span class="blob b3"></span>
+</div>
+
+<style>
+  .mesh {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    --c1: rgba(120, 150, 255, 0.34); /* blue */
+    --c2: rgba(180, 140, 255, 0.28); /* violet */
+    --c3: rgba(255, 190, 150, 0.30); /* warm peach */
+  }
+  :global([data-theme='dark']) .mesh {
+    --c1: rgba(70, 100, 230, 0.26);
+    --c2: rgba(130, 80, 220, 0.22);
+    --c3: rgba(220, 110, 80, 0.14);
+  }
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(90px);
+    will-change: transform;
+  }
+  .b1 {
+    width: 52vmax;
+    height: 52vmax;
+    left: -12vmax;
+    top: -22vmax;
+    background: radial-gradient(circle, var(--c1), transparent 68%);
+    animation: drift1 38s ease-in-out infinite alternate;
+  }
+  .b2 {
+    width: 46vmax;
+    height: 46vmax;
+    right: -14vmax;
+    top: -10vmax;
+    background: radial-gradient(circle, var(--c2), transparent 68%);
+    animation: drift2 46s ease-in-out infinite alternate;
+  }
+  .b3 {
+    width: 42vmax;
+    height: 42vmax;
+    left: 28vw;
+    top: 22vh;
+    background: radial-gradient(circle, var(--c3), transparent 68%);
+    animation: drift3 52s ease-in-out infinite alternate;
+  }
+  @keyframes drift1 {
+    to { transform: translate(14vmax, 10vmax) scale(1.12); }
+  }
+  @keyframes drift2 {
+    to { transform: translate(-12vmax, 14vmax) scale(0.94); }
+  }
+  @keyframes drift3 {
+    to { transform: translate(-16vmax, -8vmax) scale(1.1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .blob { animation: none; }
+  }
+</style>

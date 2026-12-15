@@ -1,0 +1,194 @@
+---
+const nav = [
+  { href: '/#highlights', id: 'highlights', label: 'Highlights' },
+  { href: '/#experience', id: 'experience', label: 'Experience' },
+  { href: '/#achievements', id: 'achievements', label: 'Achievements' },
+  { href: '/#contact', id: 'contact', label: 'Contact' },
+];
+---
+
+<header class="site-header" data-header>
+  <div class="wrap bar">
+    <a href="/" class="mark" aria-label="Athul V.R., home">
+      <span class="mark-dot" aria-hidden="true"></span>
+      <span class="brand">Athul V.R.</span>
+    </a>
+    <nav aria-label="Primary">
+      <ul>
+        {
+          nav.map((n) => (
+            <li>
+              <a href={n.href} data-nav={n.id}>
+                {n.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <button class="theme" type="button" data-theme-toggle aria-label="Switch to dark theme">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.25"></circle>
+          <path d="M8 1.75a6.25 6.25 0 0 1 0 12.5Z" fill="currentColor"></path>
+        </svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: color-mix(in srgb, var(--bg) 55%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.3s;
+  }
+  .site-header.is-scrolled {
+    border-bottom-color: var(--rule);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 3.75rem;
+  }
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--fg);
+  }
+  .mark .brand {
+    font-family: 'Open Sans Variable', 'Open Sans', sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    letter-spacing: -0.01em;
+  }
+  /* A tiny "running" indicator — the same visual vocabulary as the scheduler. */
+  .mark-dot {
+    width: 7px;
+    height: 7px;
+    background: var(--fg);
+    transition: background 0.3s, transform 0.5s var(--ease-out);
+  }
+  .mark:hover .mark-dot {
+    background: var(--accent);
+    transform: rotate(45deg);
+  }
+  nav {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.5rem, 2vw, 1.5rem);
+  }
+  nav ul {
+    display: flex;
+    list-style: none;
+    gap: clamp(0.75rem, 2.4vw, 1.75rem);
+  }
+  nav a {
+    position: relative;
+    font-size: 0.88rem;
+    color: var(--muted);
+    transition: color 0.2s;
+    padding-block: 0.4rem;
+  }
+  nav a::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0.1rem;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.45s var(--ease-out);
+  }
+  nav a:hover,
+  nav a[aria-current='true'] {
+    color: var(--fg);
+  }
+  nav a[aria-current='true']::after {
+    transform: scaleX(1);
+  }
+  .theme {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-right: -0.5rem;
+    background: none;
+    border: 0;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.2s, transform 0.6s var(--ease-out);
+  }
+  .theme:hover {
+    color: var(--fg);
+    transform: rotate(180deg);
+  }
+  @media (max-width: 30rem) {
+    .mark .brand {
+      display: none;
+    }
+    nav ul {
+      gap: 0.85rem;
+    }
+    nav a {
+      font-size: 0.84rem;
+    }
+  }
+</style>
+
+<script>
+  const header = document.querySelector<HTMLElement>('[data-header]');
+  const onScroll = () => header?.classList.toggle('is-scrolled', window.scrollY > 8);
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  // Theme toggle
+  const btn = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+  const root = document.documentElement;
+  const sync = () => {
+    const dark = root.dataset.theme === 'dark';
+    btn?.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  };
+  sync();
+  btn?.addEventListener('click', () => {
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    const apply = () => {
+      root.dataset.theme = next;
+      try {
+        localStorage.setItem('theme', next);
+      } catch {}
+      sync();
+      window.dispatchEvent(new CustomEvent('themechange'));
+    };
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Same-document view transition gives a soft cross-fade where supported.
+    const d = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (d.startViewTransition && !reduce) d.startViewTransition(apply);
+    else apply();
+  });
+
+  // Active section in nav (home page only).
+  const links = document.querySelectorAll<HTMLAnchorElement>('[data-nav]');
+  const sections = [...links]
+    .map((a) => document.getElementById(a.dataset.nav!))
+    .filter((s): s is HTMLElement => !!s);
+  if (sections.length && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          links.forEach((a) => a.setAttribute('aria-current', String(a.dataset.nav === e.target.id)));
+        }
+      },
+      { rootMargin: '-45% 0px -50% 0px' },
+    );
+    sections.forEach((s) => io.observe(s));
+  }
+</script>

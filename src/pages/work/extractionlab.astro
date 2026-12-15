@@ -1,0 +1,290 @@
+---
+import CaseStudy from '../../layouts/CaseStudy.astro';
+import Pipeline from '../../components/Pipeline.astro';
+import PairedBars from '../../components/charts/PairedBars.astro';
+import Columns from '../../components/charts/Columns.astro';
+import Scheduler from '../../components/Scheduler.astro';
+import { projects } from '../../data/projects';
+
+const project = projects.find((p) => p.slug === 'extractionlab')!;
+
+/*
+ * Sources (ExtractionLAB repo, Dec 2026):
+ *  reports/paired_eval_base_nf4.json, reports/paired_eval_adapter_400.json,
+ *  reports/phase2e_sglang_comparison.md, reports/phase3c_server_concurrency.md,
+ *  reports/phase3f_kv_pressure.md, configs/qlora_kaggle.yaml,
+ *  data/manifests/sob_manifest_summary.json, docs/training.md, README.md
+ */
+
+const sections = [
+  { id: 'question', label: 'The question' },
+  { id: 'setup', label: 'Setup' },
+  { id: 'results', label: 'Adapter vs base' },
+  { id: 'serving', label: 'Serving & KV-cache' },
+  { id: 'limits', label: 'Limitations' },
+];
+
+const glance = [
+  { k: 'Model', v: 'Qwen2.5-1.5B-Instruct' },
+  { k: 'Method', v: 'QLoRA · 4-bit NF4 · LoRA r=16, α=32 on q/k/v/o' },
+  { k: 'Data', v: 'interfaze-ai/SOB · 15,767 train / 1,916 val / 5,000 test' },
+  { k: 'Training', v: '400 steps · one Kaggle T4 · ~2 h 24 min' },
+  { k: 'Evaluation', v: '100 validation records · greedy · strict parser' },
+  { k: 'Serving', v: 'SGLang 1.0 · FP16 + LoRA · RTX 4050 laptop, 6 GB' },
+];
+
+const pipeline = [
+  {
+    title: 'Profile the dataset and build clean splits',
+    detail: 'Removed leaked and duplicate records from SOB; train, validation and the 5,000-record test split have zero overlap. The test split is left untouched.',
+  },
+  { title: 'Baseline the base model', detail: 'FP16 base model on 100 validation records, plus an error audit of what goes wrong.' },
+  { title: 'Smoke-test the QLoRA environment locally', detail: 'Make sure the training stack runs before spending GPU hours on it.' },
+  {
+    title: 'Train the adapter',
+    detail: '400 steps on one Kaggle T4, effective batch size 8, learning rate 2e-4 with cosine decay. Over-long examples are dropped, not truncated.',
+    tag: 'checkpoint-400',
+    key: true,
+  },
+  {
+    title: 'Paired evaluation, base vs adapter',
+    detail: 'Both in 4-bit NF4, on the same 100 records in the same order, with the same prompt, the same greedy decoding and the same strict parser.',
+    key: true,
+  },
+  { title: 'Serve the adapter with SGLang', detail: 'FP16 base + LoRA adapter; re-run the evaluation through the server to check correctness.' },
+  {
+    title: 'Benchmark serving',
+    detail: 'Single-request baseline, concurrency, prefix caching, mixed prompt lengths, then KV-cache pressure up to six concurrent requests.',
+    tag: 'phases 3A–3F',
+    key: true,
+  },
+];
+---
+
+<CaseStudy
+  project={project}
+  description="ExtractionLAB: a QLoRA fine-tune of Qwen2.5-1.5B for structured extraction, evaluated against the base model and benchmarked under SGLang for concurrency and KV-cache pressure."
+  sections={sections}
+  glance={glance}
+>
+  <section id="question">
+    <h2><span class="n">01</span>The question</h2>
+    <p>
+      Small instruction models are cheap to run but unreliable at returning structured output. ExtractionLAB asks two
+      linked questions. How much does a small, cheap fine-tune improve structured extraction when the output is checked
+      strictly? And once the adapted model sits behind a real serving engine, how does it behave as concurrency and
+      prompt length go up on a small GPU?
+    </p>
+    <p>
+      The project is a measurement study, not an extraction product. Most of the work went into keeping comparisons
+      fair and recording what each number does and does not show.
+    </p>
+  </section>
+
+  <section id="setup">
+    <h2><span class="n">02</span>Setup</h2>
+    <p>
+      The dataset is <strong>interfaze-ai/SOB</strong>, where each record pairs a document with a JSON schema and a
+      question. The model has to return JSON that answers the question and conforms to the schema. Seven stages, each
+      with its own report in the repository:
+    </p>
+    <Pipeline steps={pipeline} label="ExtractionLAB pipeline stages" />
+    <p>
+      Output is checked with plain <code>json.loads</code> and no repair step, so “strict JSON validity” means the raw
+      model output parsed. Schema validity is checked with <code>jsonschema</code>. Field-level quality is measured as
+      precision, recall and F1 over leaf entities.
+    </p>
+  </section>
+
+  <section id="results">
+    <h2><span class="n">03</span>Adapter vs base</h2>
+    <p>Same 100 records, same prompt, same parser, both models quantised to 4-bit NF4:</p>
+
+    <PairedBars
+      rows={[
+        { label: 'Strict JSON validity', base: 0.03, treat: 0.99 },
+        { label: 'Schema validity', base: 0.03, treat: 0.97 },
+        { label: 'Exact match', base: 0.02, treat: 0.31 },
+        { label: 'Leaf-entity F1', base: 0.0294, treat: 0.7629, fmt: 'dec' },
+      ]}
+      baseLabel="Base, NF4"
+      treatLabel="Adapter (checkpoint-400), NF4"
+      caption="Paired evaluation, n = 100 SOB validation records, greedy decoding."
+    />
+
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Paired evaluation and serving results</caption>
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th class="num">Base · NF4</th>
+            <th class="num">Adapter · NF4</th>
+            <th class="num">Adapter · SGLang FP16</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Strict JSON validity</td><td class="num">3%</td><td class="num">99%</td><td class="num">100%</td></tr>
+          <tr><td>Schema validity</td><td class="num">3%</td><td class="num">97%</td><td class="num">95%</td></tr>
+          <tr><td>Exact match</td><td class="num">2%</td><td class="num">31%</td><td class="num">20%</td></tr>
+          <tr><td>Leaf-entity F1</td><td class="num">0.03</td><td class="num">0.76</td><td class="num">0.66</td></tr>
+          <tr><td>Mean latency</td><td class="num">2.35 s</td><td class="num">2.73 s</td><td class="num">1.83 s</td></tr>
+          <tr><td>P95 latency</td><td class="num">3.74 s</td><td class="num">4.04 s</td><td class="num">2.87 s</td></tr>
+          <tr><td>Mean output tokens</td><td class="num">91</td><td class="num">68</td><td class="num">87</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">
+      The SGLang column uses a different precision (FP16) and engine, so latency isn’t directly comparable with the
+      NF4 columns.
+    </p>
+
+    <h3>How to read the 3% → 99%</h3>
+    <p>
+      The jump is real but easy to over-read. Most of the base model’s failures were valid JSON wrapped in Markdown
+      code fences, which the strict parser rejects by design. An earlier FP16 run of the base model, without
+      quantisation, reached 98% JSON validity and an F1 of 0.66.
+    </p>
+    <div class="callout">
+      <p>
+        So the strongest claim the data supports is narrower: on this set, the adapter made a 4-bit model reliably
+        return bare, schema-valid JSON, and its field-level F1 (0.76) was higher than either base-model run. It does
+        not show the adapter is better in general.
+      </p>
+    </div>
+    <p>
+      The adapter also responded more slowly in NF4 (mean +0.38 s), even though it wrote shorter outputs. Several
+      fields stayed at 0% accuracy, but each of those fields had only a few examples in the sample.
+    </p>
+  </section>
+
+  <section id="serving">
+    <h2><span class="n">04</span>Serving &amp; KV-cache pressure</h2>
+    <p>
+      The adapter was served with SGLang 1.0 on an RTX 4050 laptop GPU with 6 GB: FP16 base plus LoRA, Triton attention
+      backend, 4,608-token context and 70% of memory reserved for the static pool. Every run sent 100 requests, and
+      none of the runs had errors.
+    </p>
+
+    <h3>Concurrency</h3>
+    <p>
+      Raising client concurrency alone changed nothing (≈0.50 req/s at 1, 2 and 4) because the server was limited to
+      one running request, so requests just queued. Raising the <em>server’s</em> limit is what mattered: 0.50 → 0.86
+      → 1.39 req/s at 1, 2 and 4, about <strong>2.75×</strong> from one to four.
+    </p>
+
+    <h3>Where it stopped scaling</h3>
+    <p>
+      With long prompts, going from four to six concurrent requests <strong>lowered</strong> throughput by about 20%
+      and nearly doubled P95 latency, while <strong>48%</strong> of the KV-cache was still free. On this GPU the limit
+      was not cache capacity. The repo reads it as compute or memory-bandwidth saturation; that is an inference, since
+      GPU utilisation wasn’t measured directly.
+    </p>
+
+    <div class="small-multiples">
+      <Columns
+        title="Throughput, long prompts (req/s)"
+        cols={[
+          { label: 'C=2', value: 0.6943, display: '0.69' },
+          { label: 'C=4', value: 1.0793, display: '1.08' },
+          { label: 'C=6', value: 0.8656, display: '0.87' },
+        ]}
+        max={1.2}
+        highlight={2}
+      />
+      <Columns
+        title="P95 latency, long prompts (s)"
+        cols={[
+          { label: 'C=2', value: 5.4863, display: '5.5' },
+          { label: 'C=4', value: 7.3289, display: '7.3' },
+          { label: 'C=6', value: 12.3079, display: '12.3' },
+        ]}
+        max={13}
+        highlight={2}
+      />
+      <Columns
+        title="Min. KV-cache headroom (%)"
+        cols={[
+          { label: 'C=2', value: 77, display: '77' },
+          { label: 'C=4', value: 62, display: '62' },
+          { label: 'C=6', value: 48, display: '48' },
+        ]}
+        max={100}
+        highlight={2}
+      />
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">KV-cache pressure benchmark, phase 3F</caption>
+        <thead>
+          <tr>
+            <th>Concurrency · prompts</th>
+            <th class="num">req/s</th>
+            <th class="num">P50 s</th>
+            <th class="num">P95 s</th>
+            <th class="num">Peak KV use</th>
+            <th class="num">Min headroom</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>C=2 · short</td><td class="num">0.99</td><td class="num">1.75</td><td class="num">3.96</td><td class="num">10%</td><td class="num">90%</td></tr>
+          <tr><td>C=2 · long</td><td class="num">0.69</td><td class="num">2.59</td><td class="num">5.49</td><td class="num">23%</td><td class="num">77%</td></tr>
+          <tr><td>C=4 · short</td><td class="num">1.64</td><td class="num">2.05</td><td class="num">4.89</td><td class="num">19%</td><td class="num">81%</td></tr>
+          <tr><td>C=4 · long</td><td class="num">1.08</td><td class="num">3.19</td><td class="num">7.33</td><td class="num">38%</td><td class="num">62%</td></tr>
+          <tr><td>C=6 · short</td><td class="num">1.37</td><td class="num">3.71</td><td class="num">8.74</td><td class="num">28%</td><td class="num">72%</td></tr>
+          <tr class="hi"><td>C=6 · long</td><td class="num">0.87</td><td class="num">5.99</td><td class="num">12.31</td><td class="num">52%</td><td class="num">48%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">
+      KV use is SGLang’s <code>token_usage</code> gauge (share of the static KV pool in use), polled every 0.5 s, so
+      short peaks can be missed. C=6 was only run after C=4 passed a gate: zero errors, nothing waiting, and at least
+      30% headroom.
+    </p>
+
+    <h3>Prefix caching</h3>
+    <p>
+      Turning prefix caching on barely changed throughput (1.32 → 1.40 req/s). In this prompt format the schema and
+      question, which are unique per record, come before the long shared context. Little of the prompt is a reusable
+      prefix. Putting the shared context first would probably help, but I haven’t tested that yet.
+    </p>
+    <div class="sched-demo"><Scheduler slots={6} /></div>
+  </section>
+
+  <section id="limits">
+    <h2><span class="n">05</span>Limitations</h2>
+    <ul class="list">
+      <li><strong>Small evaluation:</strong> 100 validation records, not the 5,000-record test split.</li>
+      <li><strong>One run:</strong> one dataset, one training run and one seed, with no variance reported. Training covered only about 0.2 of an epoch.</li>
+      <li><strong>Mismatched setups:</strong> evaluation ran in NF4 and serving in FP16, with VRAM measured differently in each, so they aren’t like-for-like.</li>
+      <li><strong>Missing latency metrics:</strong> time-to-first-token and per-token latency weren’t measured.</li>
+      <li><strong>One GPU:</strong> all serving results come from a single 6 GB consumer laptop GPU and shouldn’t be generalised.</li>
+      <li><strong>Experimental metric:</strong> relation-triple scoring is experimental, because SOB has no gold triples.</li>
+    </ul>
+  </section>
+
+  <section id="next">
+    <h2><span class="n">06</span>Code</h2>
+    <p>
+      Code, configs and the written reports are on <a class="link" href="https://github.com/Athullvr/ExtractionLAB" target="_blank" rel="noopener">GitHub ↗</a>. The repo has 31 tests.
+    </p>
+  </section>
+</CaseStudy>
+
+<style>
+  .small-multiples {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--s5);
+    margin-top: var(--s5);
+    padding: var(--s5);
+    border: 1px solid var(--rule);
+    background: var(--bg-raised);
+  }
+  @media (max-width: 40rem) {
+    .small-multiples {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

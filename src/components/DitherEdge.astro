@@ -1,0 +1,96 @@
+---
+/**
+ * Dithered edge fade. A fixed, ordered (Bayer 8×8) dither whose dot density is
+ * zero in the middle of the screen and rises toward the edges, so the page seems
+ * to dissolve into a fine pixel grain at its borders. Rendered once on a small
+ * canvas and scaled up with crisp pixels. No animation, no per-frame cost.
+ * Re-renders on resize and theme change.
+ */
+---
+
+<canvas class="dither" aria-hidden="true" data-dither></canvas>
+
+<style>
+  .dither {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: -1;
+    pointer-events: none;
+    image-rendering: pixelated;
+  }
+</style>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-dither]');
+  if (canvas) {
+    const PX = 3; // size of one dither cell in CSS pixels
+    const ctx = canvas.getContext('2d')!;
+
+    // 8×8 Bayer matrix, normalised to (0,1).
+    const bayer = (() => {
+      let m = [[0, 2], [3, 1]];
+      while (m.length < 8) {
+        const n = m.length;
+        const out: number[][] = Array.from({ length: n * 2 }, () => Array(n * 2).fill(0));
+        for (let y = 0; y < n; y++)
+          for (let x = 0; x < n; x++) {
+            const v = m[y][x] * 4;
+            out[y][x] = v;
+            out[y][x + n] = v + 2;
+            out[y + n][x] = v + 3;
+            out[y + n][x + n] = v + 1;
+          }
+        m = out;
+      }
+      return m.map((r) => r.map((v) => (v + 0.5) / 64));
+    })();
+
+    const smooth = (a: number, b: number, x: number) => {
+      const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+
+    const parse = (c: string): [number, number, number] => {
+      const el = document.createElement('span');
+      el.style.color = c;
+      document.body.appendChild(el);
+      const m = getComputedStyle(el).color.match(/\d+(\.\d+)?/g)!.map(Number);
+      el.remove();
+      return [m[0], m[1], m[2]];
+    };
+
+    const render = () => {
+      const w = Math.ceil(window.innerWidth / PX);
+      const h = Math.ceil(window.innerHeight / PX);
+      canvas.width = w;
+      canvas.height = h;
+      const fg = getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#111';
+      const [r, g, b] = parse(fg);
+      const img = ctx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          // 0 at the centre, 1 at the edge midpoints, >1 toward the corners.
+          const nx = (x / w - 0.5) * 2;
+          const ny = (y / h - 0.5) * 2;
+          const d = Math.hypot(nx * 1.0, ny * 0.85);
+          const density = smooth(0.88, 1.38, d) * 0.55; // max ~50% dots at the very edge
+          if (density > bayer[y & 7][x & 7]) {
+            const i = (y * w + x) * 4;
+            img.data[i] = r;
+            img.data[i + 1] = g;
+            img.data[i + 2] = b;
+            img.data[i + 3] = 40; // dots are faint (~18% ink)
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    };
+
+    render();
+    let t = 0;
+    window.addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(render, 120); });
+    new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+</script>

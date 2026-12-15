@@ -1,0 +1,33 @@
+---
+import { site } from '../data/site';
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p class="mono">© {year} {site.name} · {site.location}</p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    margin-top: var(--s9);
+    border-top: 1px solid var(--rule);
+    padding-block: var(--s6) var(--s7);
+    color: var(--muted);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3) var(--s6);
+    justify-content: space-between;
+  }
+  .row span {
+    margin-inline: 0.4rem;
+    color: var(--faint);
+  }
+  .colophon {
+    flex-basis: 100%;
+    color: var(--faint);
+  }
+</style>

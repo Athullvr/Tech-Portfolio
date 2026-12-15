@@ -1,0 +1,50 @@
+---
+import Base from '../layouts/Base.astro';
+import { projects } from '../data/projects';
+const featured = projects.filter((p) => p.caseStudy);
+---
+
+<Base title="Not found" description="This page doesn’t exist.">
+  <section class="wrap nf">
+    <p class="mono code enter" style="--i:0">404 · request dropped</p>
+    <h1 class="enter" style="--i:1">Nothing is served at this address.</h1>
+    <p class="enter" style="--i:2">
+      The page may have moved during the redesign. These are probably what you were looking for:
+    </p>
+    <ul class="enter" style="--i:3">
+      <li><a class="link" href="/">Home</a></li>
+      {featured.map((p) => <li><a class="link" href={p.caseStudy}>{p.name} case study</a></li>)}
+      <li><a class="link" href="/#contact">Contact</a></li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .nf {
+    padding-block: clamp(4rem, 14vw, 10rem) var(--s8);
+  }
+  .nf > * {
+    max-width: var(--measure);
+  }
+  .code {
+    color: var(--accent);
+  }
+  h1 {
+    margin-top: var(--s4);
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(2.2rem, 5vw, 3.4rem);
+    letter-spacing: -0.025em;
+  }
+  p:not(.code) {
+    margin-top: var(--s5);
+    color: var(--fg-2);
+  }
+  ul {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3) var(--s5);
+    margin-top: var(--s5);
+  }
+</style>
