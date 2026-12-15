@@ -419,6 +419,14 @@ const participated = [
     .home {
       padding-top: 0;
     }
+    /* Justified text leaves wide gaps on a narrow column: left-align on phones. */
+    .home .entries > li,
+    .home .experience > li,
+    .home #contact p,
+    .home .also-para {
+      text-align: left;
+      hyphens: manual;
+    }
     .home .intro {
       padding-top: 64px;
     }
