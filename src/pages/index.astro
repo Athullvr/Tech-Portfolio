@@ -1,374 +1,373 @@
 ---
-import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import CopyEmail from '../components/CopyEmail.astro';
 import { site } from '../data/site';
-import portrait from '../assets/athul.jpg';
 
-/* Highlights: exactly four projects. Facts checked against the repos (Dec 2026). */
+/* Highlights: exactly four projects, in this order. Facts checked against the repos. */
 const highlights = [
   {
-    slug: 'nvtracker',
     name: 'NVTracker',
-    status: 'Working prototype · v0.1',
-    lead:
-      'An inference-provider financial control plane. It connects inference usage, infrastructure cost and billing, so a provider can see what each customer used, what it cost to serve, and what margin remains.',
-    body: [
-      'Ingests per-request token usage and GPU cost windows, then splits each window’s cost across customers with one of two allocation methods: token-proportional, or workload-weighted (prompt and output tokens weighted differently). It reconciles the allocated cost against versioned per-token prices to report gross margin, and exports billable usage to Stripe Billing Meters.',
-      'It sits alongside LiteLLM, OpenCost and vLLM metrics rather than replacing them. LiteLLM and OpenCost are supported through parsers tested on fixture payloads; the vLLM metrics adapter is a stub, and live Stripe mode is deliberately blocked.',
-    ],
-    metrics: ['2 cost allocation methods', '30 tests on SQLite, 4 on PostgreSQL', '8 Alembic migrations'],
-    stack: 'Python · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL · Stripe API',
-    links: [{ label: 'GitHub', href: 'https://github.com/Athullvr/NVTracker' }],
-    caseStudy: '/work/nvtracker',
+    url: 'https://github.com/Athullvr/NVTracker',
+    text:
+      'An AI inference-provider financial control plane that connects inference usage, infrastructure cost and billing. It shows what each customer used, what that usage cost to serve, and the margin left after pricing. It splits each cost window across customers with one of two allocation methods, token-proportional or workload-weighted (prompt and output tokens weighted differently), reconciles the result against versioned per-token prices, and exports billable usage to Stripe Billing Meters. It takes inputs from LiteLLM, OpenCost and vLLM metrics rather than replacing them. The LiteLLM and OpenCost parsers are tested on fixture payloads; the vLLM metrics adapter is still a stub, and live Stripe mode is deliberately blocked.',
+    meta: 'Working prototype · v0.1 · 30 SQLite tests, 4 PostgreSQL tests, 8 Alembic migrations · Python, FastAPI, SQLAlchemy 2, PostgreSQL, Stripe API',
+    extra: { label: 'Case study', href: '/work/nvtracker' },
   },
   {
-    slug: 'extractionlab',
     name: 'ExtractionLAB',
-    status: 'Completed · Dec 2026',
-    lead:
-      'A study of whether a small, cheap fine-tune can make a 1.5B model return valid structured output, and what serving it costs.',
-    body: [
-      'Fine-tuned Qwen2.5-1.5B-Instruct with QLoRA (4-bit NF4, LoRA r=16) on the interfaze-ai/SOB structured-extraction dataset, on one Kaggle T4. On 100 paired validation records, strict JSON validity rose from 3% to 99%, schema compliance from 3% to 97%, and leaf-entity F1 from 0.03 to 0.76.',
-      'Served the adapter with SGLang on a 6 GB laptop GPU and measured how throughput and KV-cache pressure change with concurrency and prompt length: 2.75× throughput going from 1 to 4 concurrent requests. Results are from one training run (about 0.2 epoch), so treat them as a measured pilot, not a general claim.',
-    ],
-    metrics: ['99% strict JSON validity', '97% schema validity', '2.75× throughput, 1 → 4 concurrent'],
-    stack: 'PyTorch · Transformers · PEFT / QLoRA · bitsandbytes · SGLang · jsonschema · pytest',
-    links: [{ label: 'GitHub', href: 'https://github.com/Athullvr/ExtractionLAB' }],
-    caseStudy: '/work/extractionlab',
+    url: 'https://github.com/Athullvr/ExtractionLAB',
+    text:
+      'LLM structured information extraction: QLoRA fine-tuning of Qwen2.5-1.5B-Instruct on the interfaze-ai/SOB dataset, SGLang deployment and benchmarking. On 100 paired validation records, strict JSON validity rose from 3% to 99%, schema compliance from 3% to 97%, and leaf-entity F1 from 0.03 to 0.76, from one training run of about 0.2 epoch. Served with SGLang on a 6 GB laptop GPU, throughput rose 2.75× going from 1 to 4 concurrent requests, and KV-cache pressure was measured as concurrency and prompt length grew.',
+    meta: 'Completed · Dec 2026 · PyTorch, Transformers, PEFT / QLoRA, bitsandbytes, SGLang, jsonschema, pytest',
+    extra: { label: 'Case study', href: '/work/extractionlab' },
   },
   {
-    slug: 'skillscout',
     name: 'SkillScout',
-    status: 'Pilot · not publicly released',
-    lead:
-      'A Python developer tool exposed over MCP, so coding agents can ask it whether a skill is worth loading for the task at hand.',
-    body: [
-      'A local stdio MCP server with three read-only tools. prepare_task answers USE, NO_SKILL_NEEDED, REVIEW or AVOID; inspect_skill reports compatibility, a static security scan and audit evidence; doctor checks the local setup. USE is only returned when a recent audit matches the exact skill revision inspected.',
-      'Exercised with Codex CLI on synthetic inputs. Recommendation quality has not been measured yet.',
-    ],
-    metrics: [],
-    stack: 'Python · MCP SDK · httpx · pydantic · Typer',
-    links: [{ label: 'GitHub', href: 'https://github.com/Athullvr/SkillScraper' }],
-    caseStudy: null,
+    url: 'https://github.com/Athullvr/SkillScraper',
+    text:
+      'A Python developer tool exposed over MCP, so coding agents can check whether a skill is worth loading for the task at hand. It has three read-only tools: prepare_task answers USE, NO_SKILL_NEEDED, REVIEW or AVOID; inspect_skill reports compatibility, a static security scan and audit evidence; doctor checks the local setup. USE is only returned when a recent audit matches the exact skill revision inspected. Exercised with Codex CLI on synthetic inputs; recommendation quality has not been measured yet.',
+    meta: 'Pilot · not publicly released · Python, MCP SDK, httpx, pydantic, Typer',
+    extra: null,
   },
   {
-    slug: 'celestin',
     name: 'Celestin',
-    status: 'Team project · built at DevDay Exchange Kochi, Oct 2026',
-    lead:
-      'A persistent memory and retrieval layer for AI coding agents: project-scoped chat history and decisions that an agent can search and cite across sessions.',
-    body: [
-      'Keyword retrieval runs on SQLite FTS5. Semantic retrieval uses local embeddings, merged with keyword results by Reciprocal Rank Fusion. A PageIndex-style section navigator reads long documents by structure rather than by similarity alone, and every item in a context bundle cites its source.',
-      'I built the retrieval core, hybrid semantic search, the section navigator and the evaluation harness with Anton Kaitharan and Anugrah Vibi. On small question sets, the context sent to the agent shrank by 35% on dev questions and 22% on held-out questions, with no answers lost.',
-    ],
-    metrics: ['−35% context, dev questions', '−22% context, held-out questions'],
-    stack: 'Python · SQLite FTS5 · sqlite-vec · fastembed · MCP',
-    links: [{ label: 'GitHub', href: 'https://github.com/anton-kaitharan/celestin' }],
-    caseStudy: null,
+    url: 'https://github.com/anton-kaitharan/celestin',
+    text:
+      'A persistent memory and retrieval layer for AI coding agents, with project-scoped chat history and decisions that stay searchable across sessions. Keyword search runs on SQLite FTS5. Semantic retrieval uses local embeddings (fastembed, sqlite-vec), merged with keyword results by Reciprocal Rank Fusion. A PageIndex-style section navigator retrieves by document structure, and each context bundle is byte-budgeted with source citations. I built the retrieval core, hybrid semantic search, the section navigator and the evaluation harness with Anton Kaitharan and Anugrah Vibi. On small question sets, context size fell 35% on dev questions and 22% on held-out questions, with no answers lost.',
+    meta: 'Team project · built at DevDay Exchange Kochi, Oct 2026 · Python, SQLite FTS5, sqlite-vec, fastembed, MCP',
+    extra: null,
   },
+];
+
+const experience = [
+  {
+    title: 'IP & Research Lead, IEDC, Christ College of Engineering',
+    text:
+      'Works on institutional innovation, intellectual property and research. Ran IP awareness sessions, helped student teams prepare the college’s IP applications, and supported technical initiatives, including volunteering on the technical team for Belfort of Wall Street (a 30-hour startup simulation) and at the Thrissur district IEDC summit.',
+  },
+  {
+    title: 'Social Media Coordinator, µLearn, Christ College of Engineering',
+    text: 'Handles community communication and outreach for events and learning programmes.',
+  },
+  {
+    title: 'Technical Community Contribution',
+    text: 'I have guided more than 60 students through technical community sessions, covering:',
+    list: [
+      'Getting started with their first hackathon',
+      'Understanding how to approach a hackathon',
+      'Building a technical portfolio',
+      'Finding useful developer platforms, websites and resources',
+    ],
+  },
+];
+
+const headline = [
+  { value: '17+', label: 'events' },
+  { value: '4', label: 'podium finishes' },
+  { value: '2', label: 'first-place finishes' },
 ];
 
 const competitions = [
-  { place: '1st', event: 'Hackathena', where: 'Jyothi Engineering College · national · 2026', note: 'With CascadeNet, a flood-cascade simulation pipeline.' },
-  { place: '1st', event: 'Webathon', where: 'Christ College of Engineering · 12 hours · 2025' },
-  { place: '2nd', event: 'Hack for Christ (also listed as P-Tech)', where: 'BeachHack · CODE Techletics, CCE · 36 hours · 2026', note: 'An anomaly-detection pipeline for DevOps telemetry.' },
-  { place: '3rd', event: 'Astrava', where: 'Bengaluru · national · 2026', note: 'With CascadeNet.' },
+  { event: 'Hackathena', text: '1st place at Jyothi Engineering College (national, 2026), with CascadeNet, a flood-cascade simulation pipeline.' },
+  { event: 'Webathon', text: '1st place at Christ College of Engineering (12 hours, 2025).' },
+  { event: 'Hack for Christ / BeachHack', text: 'Runner-up (2nd place) at CODE Techletics, Christ College of Engineering (36 hours, 2026), with an anomaly-detection pipeline for DevOps telemetry.' },
+  { event: 'Astrava', text: '3rd place in Bengaluru (national, 2026), with CascadeNet.' },
 ];
 
 const selected = [
-  { name: 'Codex Nightline', where: 'Kochi Metro · OpenAI event', note: 'Selected among 100 participants.' },
-  { name: 'Push to Prod', where: 'Bengaluru · hosted by Anthropic · 2026', note: 'Selected among 150 participants.' },
+  { event: 'Codex Nightline', text: 'Kochi Metro, OpenAI event. Selected among 100 participants.' },
+  { event: 'Push to Prod', text: 'Bengaluru, hosted by Anthropic. Selected among 150 participants.' },
 ];
 
 const participated = [
-  'Opus Build', 'Opus Day', 'All India FOSS Meet', 'Codex hackathons', 'DevDay Exchange (Kochi, 2026, built Celestin)',
-  'HackQuest ’25 (Rajagiri)', 'HackBattle 2025', 'KSSJE HackX 2026', 'IEDC cluster hackathon',
-];
-
-const stats = [
-  { value: '15', label: 'hackathons and technical events' },
-  { value: '4', label: 'podium finishes' },
-  { value: '2', label: 'first-place wins' },
-];
-
-const roles = [
-  {
-    title: 'IP & Research Lead',
-    org: 'IEDC · Christ College of Engineering',
-    note: 'Works on institutional innovation, intellectual property and research. Ran IP awareness sessions, helped student teams prepare the college’s IP applications, and supported technical initiatives, including volunteering on the technical team for Belfort of Wall Street (a 30-hour startup simulation) and at the Thrissur district IEDC summit.',
-  },
-  {
-    title: 'Social Media Coordinator',
-    org: 'µLearn · Christ College of Engineering',
-    note: 'Handles community communication and outreach for events and learning programmes.',
-  },
-];
-
-const community = [
-  'Taking part in a first hackathon',
-  'Approaching hackathons: planning, teams and what to build',
-  'Building a technical portfolio',
-  'Finding useful websites, platforms and developer resources',
+  'Opus Build, Bengaluru',
+  'Opus Day, Bengaluru',
+  'All India FOSS Meet',
+  'Codex hackathons',
+  'DevDay Exchange, Kochi (2026), where I built Celestin with a team',
+  'HackQuest ’25, Rajagiri',
+  'HackBattle 2025',
+  'KSSJE HackX 2026',
+  'IEDC cluster hackathon',
 ];
 ---
 
 <Base>
-  <!-- ───────────── home ───────────── -->
-  <section id="home" class="wrap intro" aria-labelledby="intro-name">
-    <div class="intro-text">
-      <p class="mono kicker enter" style="--i:0">Christ College of Engineering · Thrissur, Kerala</p>
-      <h1 id="intro-name" class="enter" style="--i:1">Athul V.R.</h1>
-      <p class="focus enter" style="--i:2">Focus: ML &amp; AI Systems Engineering</p>
-      <div class="prose enter" style="--i:3">
-        <p>
-          I’m interested in how machine learning systems behave once they leave the notebook: how models are
-          fine-tuned, how they are served under load, how inference is measured and what it costs, and how agents use
-          tools and memory. I build practical developer tools around these problems and try to check my results
-          carefully, including the limits.
-        </p>
-      </div>
-      <p class="contact-row mono enter" style="--i:4">
+  <div class="home">
+    <!-- 1. Home -->
+    <section id="home" class="intro" aria-labelledby="intro-name">
+      <h1 id="intro-name">Athul V.R.</h1>
+      <p class="focus">ML &amp; AI Systems Engineering</p>
+      <p class="intro-copy">
+        I’m interested in how machine learning systems behave once they leave the notebook: how models are fine-tuned,
+        how they are served under load, how inference is measured and what it costs, and how agents use tools and
+        memory. I build practical developer tools around these problems and try to check my results carefully,
+        including the limits.
+      </p>
+      <nav class="hero-links" aria-label="Find me online">
+        <a class="link" href={site.links.resume ?? '#contact'} target={site.links.resume ? '_blank' : undefined} rel="noopener">Résumé</a>
         <a class="link" href={site.links.github} target="_blank" rel="me noopener">GitHub</a>
         <a class="link" href={site.links.linkedin} target="_blank" rel="me noopener">LinkedIn</a>
         {site.links.x && <a class="link" href={site.links.x} target="_blank" rel="me noopener">X</a>}
         <a class="link" href={`mailto:${site.links.email}`}>Email</a>
-        {site.links.resume && <a class="link" href={site.links.resume} target="_blank" rel="noopener">Résumé (PDF)</a>}
-      </p>
-    </div>
+      </nav>
+    </section>
 
-    <figure class="portrait enter" style="--i:2">
-      <div class="photo">
-        <Image
-          src={portrait}
-          alt="Athul V.R., smiling, in a striped shirt against a plain wall"
-          widths={[280, 420, 560]}
-          sizes="(max-width: 52rem) 220px, 280px"
-          loading="eager"
-          fetchpriority="high"
-        />
-      </div>
-    </figure>
-  </section>
-
-  <!-- ───────────── highlights ───────────── -->
-  <section id="highlights" class="section wrap" aria-labelledby="highlights-h">
-    <div class="section-head" data-reveal>
-      <span class="label">01</span>
+    <!-- 2. Highlights -->
+    <section id="highlights" aria-labelledby="highlights-h">
       <h2 id="highlights-h">Highlights</h2>
-    </div>
-
-    {
-      highlights.map((p, i) => (
-        <article class:list={['hl', { 'hl-lead': p.slug === 'nvtracker' }]} data-reveal style={`--reveal-i:${i}`}>
-          <header class="hl-head">
-            <h3>{p.name}</h3>
-            <span class="mono hl-status">{p.status}</span>
-          </header>
-          <p class="hl-lead-text">{p.lead}</p>
-          {p.body.map((t) => <p class="hl-body">{t}</p>)}
-          {p.metrics.length > 0 && (
-            <ul class="hl-metrics mono">
-              {p.metrics.map((m) => <li>{m}</li>)}
-            </ul>
-          )}
-          <p class="hl-stack mono">{p.stack}</p>
-          <p class="hl-links">
-            {p.links.map((l) => (
-              <a class="link" href={l.href} target="_blank" rel="noopener">{l.label} ↗</a>
-            ))}
-            {p.caseStudy && <a class="link" href={p.caseStudy}>Case study →</a>}
-          </p>
-        </article>
-      ))
-    }
-  </section>
-
-  <!-- ───────────── experience & involvement ───────────── -->
-  <section id="experience" class="section wrap" aria-labelledby="experience-h">
-    <div class="section-head" data-reveal>
-      <span class="label">02</span>
-      <h2 id="experience-h">Experience &amp; Involvement</h2>
-    </div>
-
-    <div class="exp-grid">
-      {
-        roles.map((r, i) => (
-          <div class="exp-item" data-reveal style={`--reveal-i:${i}`}>
-            <p class="exp-title">{r.title}</p>
-            <p class="mono muted exp-org">{r.org}</p>
-            <p>{r.note}</p>
-          </div>
-        ))
-      }
-      <div class="exp-item exp-community" data-reveal style="--reveal-i:2">
-        <p class="exp-title">Technical community contribution</p>
-        <p class="exp-big"><span>60+</span> students guided</p>
-        <p>
-          I’ve run sessions and mentored students on:
-        </p>
-        <ul class="exp-list">
-          {community.map((c) => <li>{c}</li>)}
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- ───────────── achievements ───────────── -->
-  <section id="achievements" class="section wrap" aria-labelledby="achievements-h">
-    <div class="section-head" data-reveal>
-      <span class="label">03</span>
-      <h2 id="achievements-h">Achievements</h2>
-    </div>
-
-    <ul class="stats" data-reveal>
-      {stats.map((s) => (
-        <li>
-          <span class="stat-value">{s.value}</span>
-          <span class="stat-label mono">{s.label}</span>
-        </li>
-      ))}
-    </ul>
-
-    <div class="ach-grid">
-      <div data-reveal>
-        <h3 class="label col-h">Competitions</h3>
-        <ol class="ach-list">
-          {competitions.map((c) => (
+      <ul class="entries">
+        {
+          highlights.map((p) => (
             <li>
-              <span class="place mono" data-place={c.place.charAt(0)}>{c.place}</span>
-              <div>
-                <p class="a-head"><strong>{c.event}</strong></p>
-                <p class="a-sub">{c.where}</p>
-                {c.note && <p class="a-note">{c.note}</p>}
+              <div class="entry-heading">
+                <h3>{p.name}</h3>
+                <a class="entry-link" href={p.url} target="_blank" rel="noopener">GitHub ↗</a>
               </div>
+              <p>{p.text}</p>
+              <p class="meta">
+                {p.meta}
+                {p.extra && (
+                  <>
+                    {' · '}
+                    <a class="link" href={p.extra.href}>{p.extra.label} →</a>
+                  </>
+                )}
+              </p>
             </li>
-          ))}
-        </ol>
-      </div>
-
-      <div data-reveal style="--reveal-i:1">
-        <h3 class="label col-h">Selected</h3>
-        <ul class="ach-list">
-          {selected.map((e) => (
-            <li>
-              <span class="kind mono">Selected</span>
-              <div>
-                <p class="a-head"><strong>{e.name}</strong></p>
-                <p class="a-sub">{e.where}</p>
-                <p class="a-note">{e.note}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-
-        <h3 class="label col-h">Participated</h3>
-        <ul class="participated">
-          {participated.map((p) => <li>{p}</li>)}
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- ───────────── contact ───────────── -->
-  <section id="contact" class="section wrap" aria-labelledby="contact-h">
-    <div class="section-head" data-reveal>
-      <span class="label">04</span>
-      <h2 id="contact-h">Contact</h2>
-    </div>
-    <div class="contact" data-reveal>
-      <CopyEmail email={site.links.email} />
-      <ul class="contact-links mono">
-        <li>
-          <span class="muted">GitHub</span>
-          <a class="link" href={site.links.github} target="_blank" rel="me noopener">github.com/Athullvr ↗</a>
-        </li>
-        <li>
-          <span class="muted">LinkedIn</span>
-          <a class="link" href={site.links.linkedin} target="_blank" rel="me noopener">linkedin.com/in/athul-vr-bb67a8379 ↗</a>
-        </li>
-        {site.links.x && (
-          <li>
-            <span class="muted">X</span>
-            <a class="link" href={site.links.x} target="_blank" rel="me noopener">{site.links.x.replace(/^https?:\/\/(www\.)?/, '')} ↗</a>
-          </li>
-        )}
-        {site.links.resume && (
-          <li>
-            <span class="muted">Résumé</span>
-            <a class="link" href={site.links.resume} target="_blank" rel="noopener">Download PDF ↓</a>
-          </li>
-        )}
+          ))
+        }
       </ul>
-    </div>
-  </section>
+    </section>
+
+    <!-- 3. Experience & Involvement (one unified section) -->
+    <section id="experience" aria-labelledby="experience-h">
+      <h2 id="experience-h">Experience &amp; Involvement</h2>
+      <ul class="entries experience">
+        {
+          experience.map((e) => (
+            <li>
+              <strong>{e.title}</strong>
+              <p>{e.text}</p>
+              {e.list && (
+                <ul class="sub">
+                  {e.list.map((x) => <li>{x}</li>)}
+                </ul>
+              )}
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <!-- 4. Achievements -->
+    <section id="achievements" aria-labelledby="achievements-h">
+      <h2 id="achievements-h">Achievements</h2>
+      <p class="headline">
+        {headline.map((h, i) => (
+          <>
+            {i > 0 && <span aria-hidden="true"> · </span>}
+            <strong>{h.value}</strong> {h.label}
+          </>
+        ))}
+      </p>
+
+      <p class="group"><strong>Competitions</strong></p>
+      <ul class="entries">
+        {competitions.map((c) => (
+          <li>
+            <strong>{c.event}:</strong> {c.text}
+          </li>
+        ))}
+      </ul>
+
+      <p class="group"><strong>Selected</strong></p>
+      <ul class="entries">
+        {selected.map((s) => (
+          <li>
+            <strong>{s.event}:</strong> {s.text}
+          </li>
+        ))}
+      </ul>
+
+      <p class="group"><strong>Participated</strong></p>
+      <ul class="plain">
+        {participated.map((p) => <li>{p}</li>)}
+      </ul>
+    </section>
+
+    <!-- 5. Contact -->
+    <section id="contact" aria-labelledby="contact-h">
+      <h2 id="contact-h">Contact</h2>
+      <p>
+        Email me at <a class="link" href={`mailto:${site.links.email}`}>{site.links.email}</a>, or find me on
+        <a class="link" href={site.links.github} target="_blank" rel="me noopener">GitHub</a>,
+        <a class="link" href={site.links.linkedin} target="_blank" rel="me noopener">LinkedIn</a>
+        {site.links.x && (
+          <>
+            , and <a class="link" href={site.links.x} target="_blank" rel="me noopener">X</a>
+          </>
+        )}.
+        {site.links.resume && (
+          <>
+            {' '}My <a class="link" href={site.links.resume} target="_blank" rel="noopener">résumé (PDF)</a> is available here too.
+          </>
+        )}
+      </p>
+    </section>
+  </div>
 </Base>
 
-
-<style>
-  .focus { font-family: var(--mono); font-size: 0.9rem; color: var(--muted); margin: 0.2rem 0 1.4rem; }
-  .hl { padding-block: var(--s6); border-top: 1px solid var(--rule); }
-  .hl-lead { padding-top: var(--s5); }
-  .hl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; }
-  .hl-head h3 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: clamp(1.6rem, 3vw, 2.2rem); }
-  .hl-lead .hl-head h3 { font-size: clamp(1.9rem, 3.6vw, 2.6rem); }
-  .hl-status { color: var(--faint); font-size: 0.76rem; }
-  .hl-lead-text { font-size: 1.1rem; margin: 0.8rem 0 0.6rem; max-width: 46rem; }
-  .hl-body { max-width: 46rem; color: var(--muted); margin: 0.5rem 0 0; }
-  .hl-metrics { list-style: none; padding: 0; margin: 1rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; color: var(--fg); font-size: 0.82rem; }
-  .hl-stack { color: var(--faint); font-size: 0.78rem; margin: 0.9rem 0 0; }
-  .hl-links { display: flex; flex-wrap: wrap; gap: 0.6rem 1.4rem; margin: 0.9rem 0 0; }
-  .exp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--s6); }
-  .exp-title { font-weight: 600; margin: 0; }
-  .exp-org { font-size: 0.78rem; margin: 0.2rem 0 0.6rem; }
-  .exp-item p { margin: 0.4rem 0 0; max-width: 40rem; }
-  .exp-big { font-family: var(--serif); font-size: clamp(2.4rem, 5vw, 3.4rem); line-height: 1; margin: 0.6rem 0 0.4rem !important; }
-  .exp-big span { font-variant-numeric: lining-nums; }
-  .exp-list { margin: 0.5rem 0 0; padding-left: 1.1rem; color: var(--muted); }
-  .stats { list-style: none; padding: 0; margin: 0 0 var(--s6); display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--s5); }
-  .stat-value { display: block; font-family: var(--serif); font-size: clamp(3rem, 7vw, 5rem); line-height: 1; }
-  .stat-label { display: block; color: var(--muted); font-size: 0.78rem; margin-top: 0.4rem; }
-  .ach-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--s7); }
-  .ach-list { list-style: none; padding: 0; margin: 0; }
-  .ach-list li { display: grid; grid-template-columns: 3.2rem 1fr; gap: 0.8rem; padding-block: 0.8rem; border-bottom: 1px solid var(--rule); }
-  .ach-list .a-head { margin: 0; }
-  .ach-list .a-sub, .ach-list .a-note { margin: 0.15rem 0 0; color: var(--muted); font-size: 0.92rem; }
-  .participated { list-style: none; padding: 0; margin: 0; color: var(--muted); font-size: 0.92rem; display: grid; gap: 0.35rem; }
-  .ach-grid .col-h { margin-top: 0; }
-  .ach-grid div + div .col-h { margin-top: var(--s5); }
-  .contact-row { display: flex; flex-wrap: wrap; gap: 0.6rem 1.4rem; }
-  /* intro (home) */
-  .intro {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
-    gap: clamp(2rem, 6vw, 5rem);
-    align-items: start;
-    padding-top: clamp(3rem, 9vw, 6.5rem);
+<style is:global>
+  /* Homepage only: Satoshi and the reference column layout. Other pages keep their fonts. */
+  body:has(.home) {
+    --sans: 'Satoshi', system-ui, sans-serif;
+    --serif: 'Satoshi', system-ui, sans-serif;
+    --mono: 'Satoshi', system-ui, sans-serif;
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.75;
   }
-  .kicker { color: var(--faint); font-size: 0.78rem; margin: 0 0 1.2rem; }
-  .intro h1 {
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: clamp(3.2rem, 8.5vw, 6.2rem);
-    line-height: 0.98;
-    letter-spacing: -0.02em;
+  .home {
+    max-width: 576px;
+    margin: 0 auto;
+    padding: 0 24px 96px;
+    color: var(--fg-2);
+    font-family: 'Satoshi', system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+  .home h1,
+  .home h2,
+  .home h3,
+  .home strong {
+    color: var(--fg);
+  }
+  .home h1 {
+    font-size: 2.25rem;
+    line-height: 1.11;
+    letter-spacing: -0.025em;
+    font-weight: 700;
+    margin: 0 0 0.89em;
+  }
+  .home h2 {
+    font-size: 1.5rem;
+    line-height: 1.33;
+    font-weight: 700;
+    margin: 2.2em 0 1em;
+  }
+  .home h3 {
+    font-size: 1rem;
+    line-height: 1.75;
+    font-weight: 700;
+    display: inline;
     margin: 0;
   }
-  .focus { font-family: var(--mono); font-size: 0.9rem; color: var(--muted); margin: 1rem 0 1.6rem; }
-  .intro .prose p { font-size: 1.08rem; color: var(--fg-2); max-width: 40rem; margin: 0; }
-  .contact-row { display: flex; flex-wrap: wrap; gap: 0.6rem 1.4rem; margin: 1.8rem 0 0; font-size: 0.82rem; }
-  .portrait { margin: 0; }
-  .photo { aspect-ratio: 4 / 5; overflow: hidden; background: var(--bg-raised); }
-  .photo :global(img) { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.02); }
-  @media (max-width: 52rem) {
-    .intro { grid-template-columns: 1fr; }
-    .portrait { order: -1; max-width: 13rem; }
+  .home section {
+    scroll-margin-top: 5rem;
   }
-  /* section helpers */
-  .col-h { margin: 0 0 var(--s3); }
-  /* contact */
-  .contact { display: grid; gap: var(--s5); max-width: 40rem; }
-  .contact-links { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; font-size: 0.88rem; }
-  .contact-links li { display: flex; gap: 1rem; }
-  .contact-links .muted { min-width: 4.5rem; }
+  .home p {
+    margin: 0 0 1em;
+  }
+  .home .intro {
+    text-align: center;
+    padding-top: 160px;
+  }
+  .home .focus {
+    font-weight: 500;
+    color: var(--fg);
+    margin: 0 0 1.4em;
+  }
+  .home .intro-copy {
+    text-align: center;
+    margin-bottom: 1.2em;
+  }
+  .home .hero-links {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.1rem;
+  }
+  .home .hero-links a {
+    font-size: 0.95rem;
+  }
+  .home ul {
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+  .home .entries > li {
+    margin-bottom: 1.6em;
+    text-align: justify;
+    text-justify: inter-word;
+    hyphens: auto;
+  }
+  .home .entries p {
+    margin: 0;
+  }
+  .home .entry-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .home .entry-link {
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+  .home .meta {
+    font-size: 0.875em;
+    color: var(--faint);
+    margin-top: 0.25em !important;
+  }
+  .home .experience > li > p {
+    margin: 0.2em 0 0;
+  }
+  .home .experience .sub {
+    margin-top: 0.5em;
+    padding-left: 1.2em;
+  }
+  .home .experience .sub li {
+    margin-bottom: 0.15em;
+  }
+  .home .headline {
+    font-size: 1.05rem;
+    margin-bottom: 1.4em;
+  }
+  .home .group {
+    margin: 1.2em 0 0.4em;
+  }
+  .home .plain {
+    list-style: none;
+    padding-left: 0;
+    color: var(--muted);
+  }
+  .home .plain li {
+    margin-bottom: 0.1em;
+  }
+  .home #contact p {
+    text-align: justify;
+    text-justify: inter-word;
+  }
+  .home .link {
+    color: var(--fg);
+  }
+  @media (max-width: 600px) {
+    .home {
+      padding-top: 0;
+    }
+    .home .intro {
+      padding-top: 64px;
+    }
+    .home h1 {
+      font-size: 2rem;
+    }
+  }
+
+  /* Homepage header: centred navigation, no brand mark (the h1 carries the name). */
+  body:has(.home) .site-header .bar {
+    justify-content: center;
+  }
+  body:has(.home) .site-header .mark {
+    display: none;
+  }
 </style>
